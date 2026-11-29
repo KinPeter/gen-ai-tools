@@ -52,11 +52,12 @@ code, not a copy:
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `api/my-image-uploads/index.mjs`        | Thin wrapper: `{ prefix: "/api/my-image-uploads", envVar: "AIGW_MY_IMAGE_UPLOADS_FOLDER", label: "my-image-uploads" }` |
 | `api/cy-image-uploads/index.mjs`        | Thin wrapper: `{ prefix: "/api/cy-image-uploads", envVar: "AIGW_CY_IMAGE_UPLOADS_FOLDER", label: "cy-image-uploads" }` |
-| `api/shared/image-uploads/index.mjs`    | `createImageUploadsRoutes(ctx)` → `[list, delete, upload]` (that order)                                                |
+| `api/shared/image-uploads/index.mjs`    | `createImageUploadsRoutes(ctx)` → `[list, delete, upload, image]` (that order)                                         |
 | `api/shared/image-uploads/test-url.mjs` | `createTestUrl(path)` — exact path or trailing-slash variant, query string stripped; sub-paths fall through to 404     |
 | `api/shared/image-uploads/list.mjs`     | `createListRoute(ctx)` — GET                                                                                           |
 | `api/shared/image-uploads/upload.mjs`   | `createUploadRoute(ctx)` — POST multipart                                                                              |
 | `api/shared/image-uploads/delete.mjs`   | `createDeleteRoute(ctx)` — POST JSON                                                                                   |
+| `api/shared/image-uploads/image.mjs`    | `createImageRoute(ctx)` — GET with `?filename=` query param                                                            |
 
 To add a new image-uploads mount: create a folder `api/<mount>/index.mjs` with
 the same wrapper shape, and add it to `api/index.mjs`. Only the `prefix`,
@@ -75,6 +76,7 @@ the same wrapper shape, and add it to `api/index.mjs`. Only the `prefix`,
   (`Allow: POST`); 400 for a malformed multipart body, missing file part or
   invalid filename; 413 for an oversized file/body; 503 when unconfigured, or the
   folder is missing/unavailable/not a directory.
+- **image** — `GET <prefix>/image?filename=<name>`. Serves one image from the configured folder as a preview. The filename must be a plain basename with a `.jpg`/`.jpeg`/`.png` extension — anything else (missing, path-like, other extension) is 400; 404 when the file is missing or is a directory; 200 answers the image bytes (`image/jpeg` or `image/png` via the shared `getContentType` map, no charset); 405 for any other method (`Allow: GET`); 503 when unconfigured or the folder is unavailable.
 - **delete** — `POST <prefix>/delete`. Deletes the files named in the JSON body
   (`{ "files": [...] }`) in the configured folder. Only plain basenames
   (`isPlainBasename`); names that are invalid, out-of-folder, or fail to delete
@@ -113,8 +115,10 @@ never returned to the client. 405s carry an `Allow` header.
   and holds all behaviour, so each HTML file is markup plus a four-line
   `type="module"` bootstrap naming its own API mount (`/api/<mount>`) and the
   folder env var its load-error hint should name; module scripts are deferred, so
-  the markup exists by the time the factory runs. The UI: left sidebar lists
-  filenames live from `<apiBase>/list`; the right side is a drop area that picks
+  the markup exists by the time the factory runs. The UI is a three-column grid:
+  a left sidebar lists filenames live from `<apiBase>/list`; a middle preview
+  column (same width as the sidebar) shows the selected image, fitted and
+  centered; the right side is a drop area that picks
   multiple files at a time (drop or the hidden file input behind the button),
   lists the selection in a pending list (up to 5 names, then a `+ n files`
   overflow line) and POSTs them one at a time — sequentially — as
@@ -126,15 +130,14 @@ upload` when nothing is pending. Failures do not stop the batch: failed files
   each failed file with its error (`name: error`, up to 5 then `+ n files
 failed`, joined with `·`). A selection made mid-upload is held and applied
   when the batch ends (replace-on-select); the sidebar list refreshes after
-  every batch, even a partially failed one. Rows are `<label>`s whose leading
-  checkbox (accessible name = the filename) marks the file for deletion; a
-  centered `Delete (N)` button at the bottom of the list opens a native
-  `<dialog>` that confirms and lists up to 5 selected filenames (`+ n more
-selected files` beyond five). Confirming POSTs `{ files: [...] }` to
+  every batch, even a partially failed one. Rows are `<li role="button">`s:
+  clicking the file name, icon or padding selects the row exclusively (background + border), loads the image via `GET <apiBase>/image?filename=<name>` and shows it fitted and centered in the preview column — an error response or a decode failure shows the API message in the preview column instead. Clicking the already-selected row toggles it off and clears the preview back to the empty state. Only the leading checkbox wrapper (16px box + its own padding) toggles the checkbox, whose accessible name is the filename and whose change handler drives the deletion selection. The visual state and the checkbox are decoupled — neither drives the other. A centered `Delete (N)`
+  button at the bottom of the list opens a native `<dialog>` that confirms and
+  lists up to 5 selected filenames (`+ n more selected files` beyond five). Confirming POSTs `{ files: [...] }` to
   `<apiBase>/delete` and refreshes the list when done; a failed delete keeps
   the checks so the dialog can retry, and refreshes the list once the dialog
-  closes (`Refresh list` recovers either way).
-  `assets/image-uploads.js` is 532 lines — over the 200-line split rule on
+  closes (`Refresh list` recovers either way). After any list re-render (load, refresh, upload batch, delete) the preview resets — the rebuilt list may not contain the shown file. The preview uses an object URL (`URL.createObjectURL`) revoked when it is replaced — no `blob:` URLs leak.
+  `assets/image-uploads.js` is 649 lines — over the 200-line split rule on
   purpose: it is a no-build-step browser bundle served as one file so each page
   needs one script request, and splitting it behind `/assets/` would add
   requests without enabling any reuse; every function inside it is 33 lines or

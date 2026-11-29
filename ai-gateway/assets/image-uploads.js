@@ -19,6 +19,8 @@ export function createImageUploadsUI({ apiBase, envVar }) {
   const emptyHintEl = document.getElementById("empty-hint");
   const statusEl = document.getElementById("status-line");
   const refreshBtn = document.getElementById("refresh-btn");
+  const previewImgEl = document.getElementById("preview-img");
+  const previewMsgEl = document.getElementById("preview-msg");
 
   const FILE_ICON =
     '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="2.5"/><circle cx="9" cy="9" r="1.7"/><path d="M20.5 15.5l-4-4a1.5 1.5 0 0 0-2.1 0l-6.4 6.4"/></svg>';
@@ -28,6 +30,8 @@ export function createImageUploadsUI({ apiBase, envVar }) {
   let listError = false; // the list failed to load; its message is in the empty state
   const selected = new Set(); // filenames checked for deletion
   let fileCount = null; // files in the shown list; null = not loaded
+  let previewUrl = null; // object URL of the image shown in the preview column
+  let previewRequest = 0; // bumped per selection — stale responses are discarded
 
   function el(tag, className, parent) {
     const node = document.createElement(tag);
@@ -92,23 +96,97 @@ export function createImageUploadsUI({ apiBase, envVar }) {
     renderStatus();
   }
 
-  /* One label per row: the checkbox and the whole row toggle the selection. */
+  /* ---- Preview column ---- */
+
+  /* Hide any shown image and message and revoke its object URL. The request
+     counter is left alone — callers bump it when a new selection starts. */
+  function clearPreviewImage() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = null;
+    previewImgEl.hidden = true;
+    previewImgEl.removeAttribute("src");
+    previewImgEl.removeAttribute("alt");
+  }
+
+  /* Show a plain message in the preview column (empty / loading / error). */
+  function showPreviewMessage(message, { error = false } = {}) {
+    clearPreviewImage();
+    previewMsgEl.hidden = false;
+    previewMsgEl.textContent = message;
+    previewMsgEl.classList.toggle("error", error);
+  }
+
+  /* Back to the empty preview state. */
+  function resetPreview() {
+    previewRequest++; // discard any in-flight response — nothing is selected
+    showPreviewMessage("Select a file to preview");
+  }
+
+  /* Load one image and show it fitted and centered. A stale response — a
+     newer selection superseded this one — is discarded. */
+  async function showPreview(name) {
+    const requestId = ++previewRequest;
+    clearPreviewImage();
+    previewMsgEl.hidden = false;
+    previewMsgEl.classList.remove("error");
+    previewMsgEl.textContent = "Loading…";
+    try {
+      const res = await fetch(
+        `${apiBase}/image?filename=${encodeURIComponent(name)}`,
+        { cache: "no-store" },
+      );
+      if (requestId !== previewRequest) return;
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        const message =
+          (body && body.error) || `Image failed to load (${res.status})`;
+        showPreviewMessage(message, { error: true });
+        return;
+      }
+      const blob = await res.blob();
+      if (requestId !== previewRequest) return; // superseded while reading
+      const url = URL.createObjectURL(blob);
+      previewUrl = url;
+      previewImgEl.alt = name;
+      previewImgEl.src = url;
+      previewImgEl.hidden = false;
+      previewMsgEl.hidden = true;
+    } catch {
+      if (requestId !== previewRequest) return;
+      showPreviewMessage("Could not reach the gateway — is it running?", {
+        error: true,
+      });
+    }
+  }
+
+  /* ---- Filenames list ---- */
+
+  /* One row per file. The row itself is clickable (name, icon, padding —
+     not the checkbox): clicking it selects it exclusively and loads its
+     image into the preview column; only the checkbox wrapper toggles the
+     checkbox, for the delete selection. */
   function renderFiles(files) {
     selected.clear();
     listEl.replaceChildren(
       ...files.map((name) => {
-        const row = el("label", "file-item");
-        const check = el("input", "row-check", row);
+        const row = el("li", "file-item");
+        row.setAttribute("role", "button");
+        row.tabIndex = 0;
+        row.title = name;
+        row.dataset.name = name;
+        const checkWrap = el("label", "row-check-wrap", row);
+        const check = el("input", "row-check", checkWrap);
         check.type = "checkbox";
         check.dataset.name = name;
+        check.setAttribute("aria-label", name);
         const icon = el("span", "file-icon", row);
         icon.innerHTML = FILE_ICON; // static markup — no user data
         const label = el("span", "file-name", row);
         label.textContent = name;
-        row.title = name;
         return row;
       }),
     );
+    resetPreview(); // the list was rebuilt — any shown image may be gone
     hideEmpty();
     setFileCount(files.length);
     updateDeleteBar();
@@ -117,6 +195,7 @@ export function createImageUploadsUI({ apiBase, envVar }) {
   function renderError(message) {
     selected.clear();
     listEl.replaceChildren();
+    resetPreview();
     showEmpty(
       message,
       `Check the gateway and its ${envVar}, then press the refresh button.`,
@@ -433,16 +512,54 @@ export function createImageUploadsUI({ apiBase, envVar }) {
     updateDeleteBar(); // the Delete button is disabled while the dialog is open
   }
 
-  /* Rows are labels: clicking one toggles its checkbox, so one delegated
-         change listener covers every row. */
+  /* The checkbox is toggled only by clicks inside its wrapper — the rest of
+         the row is for the visual selection. The change listener keeps the
+         delete selection in step with the checkboxes. */
   listEl.addEventListener("change", (e) => {
     const box = e.target;
     if (!box.classList || !box.classList.contains("row-check")) return;
     if (box.checked) selected.add(box.dataset.name);
     else selected.delete(box.dataset.name);
-    const row = box.closest(".file-item");
-    if (row) row.classList.toggle("selected", box.checked);
     updateDeleteBar();
+  });
+
+  /* Clicking a row — or pressing Enter/Space on the focused row — selects
+     it exclusively and loads its image into the preview column. Clicking the
+     already-selected row toggles it off and clears the preview. Clicks
+     inside the checkbox wrapper are left to the label, which toggles the
+     checkbox natively. */
+  function activateRow(row) {
+    const wasSelected = row.classList.contains("selected");
+    listEl.querySelectorAll(".file-item.selected").forEach((item) => {
+      item.classList.remove("selected");
+    });
+    if (wasSelected) {
+      resetPreview();
+      return;
+    }
+    row.classList.add("selected");
+    showPreview(row.dataset.name);
+  }
+
+  listEl.addEventListener("click", (e) => {
+    const row = e.target.closest(".file-item");
+    if (!row) return;
+    if (e.target.closest(".row-check-wrap")) return;
+    activateRow(row);
+  });
+
+  listEl.addEventListener("keydown", (e) => {
+    const row = e.target.closest && e.target.closest(".file-item");
+    if (!row || e.target !== row) return;
+    if (e.key !== "Enter" && e.key !== " ") return;
+    e.preventDefault(); // Space must not scroll the list
+    activateRow(row);
+  });
+
+  /* A decode failure shows the error message instead of a broken icon. */
+  previewImgEl.addEventListener("error", () => {
+    if (!previewUrl) return; // stale handler after reset
+    showPreviewMessage("Could not display this image", { error: true });
   });
 
   deleteBarEl.addEventListener("click", openConfirm);

@@ -13,12 +13,12 @@ Vite build, no auth yet.
 
 ## Served
 
-| Path                | What it serves                                                                                                                                                                                                                                                              |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`                 | Temporary status page (port, LAN URL, mounts)                                                                                                                                                                                                                               |
-| `/my-image-uploads` | My Image Uploads UI — file list live from `/api/my-image-uploads/list`, checkbox row selection + a centered `Delete` button that confirms in a dialog and POSTs to `/api/my-image-uploads/delete`, drop area that uploads one file per go to `/api/my-image-uploads/upload` |
-| `/cy-image-uploads` | Cheyoon Image Uploads UI — the same page for `/api/cy-image-uploads/*`                                                                                                                                                                                                      |
-| `/assets/*`         | `ai-gateway/assets/` — favicons, manifest, plus the UI files both pages share: `image-uploads.css` (all styles) and `image-uploads.js` (`createImageUploadsUI({ apiBase, envVar })`, all behaviour)                                                                         |
+| Path                | What it serves                                                                                                                                                                                                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`                 | Temporary status page (port, LAN URL, mounts)                                                                                                                                                                                                                                                                                                               |
+| `/my-image-uploads` | My Image Uploads UI — file list live from `/api/my-image-uploads/list`; clicking a file shows it in a preview column via `/api/my-image-uploads/image`; checkbox row selection + a centered `Delete` button that confirms in a dialog and POSTs to `/api/my-image-uploads/delete`; drop area that uploads one file per go to `/api/my-image-uploads/upload` |
+| `/cy-image-uploads` | Cheyoon Image Uploads UI — the same page for `/api/cy-image-uploads/*`                                                                                                                                                                                                                                                                                      |
+| `/assets/*`         | `ai-gateway/assets/` — favicons, manifest, plus the UI files both pages share: `image-uploads.css` (all styles) and `image-uploads.js` (`createImageUploadsUI({ apiBase, envVar })`, all behaviour)                                                                                                                                                         |
 
 Each Image Uploads page is its own `index.html` beside its own route module, and
 the two are copies on purpose: styles and behaviour come from the shared files
@@ -35,11 +35,12 @@ Two image-upload mounts, built from the same shared code (`api/shared/`):
 | `/api/my-image-uploads/*` | `AIGW_MY_IMAGE_UPLOADS_FOLDER` | the caller's own comfyui `input/` |
 | `/api/cy-image-uploads/*` | `AIGW_CY_IMAGE_UPLOADS_FOLDER` | Cheyoon's comfyui `input/`        |
 
-Each mount serves the same three endpoints:
+Each mount serves the same four endpoints:
 
 - `GET <prefix>/list` — lists plain filenames in the configured folder (sorted alphabetically)
 - `POST <prefix>/upload` — saves one uploaded file there (`multipart/form-data`, max 50 MB)
 - `POST <prefix>/delete` — deletes files named in the JSON body (`{ "files": [...] }`)
+- `GET <prefix>/image?filename=<name>` — serves one image (`.jpg`/`.jpeg`/`.png`) as a preview
 
 Anything else answers 404.
 
