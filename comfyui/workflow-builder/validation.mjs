@@ -95,6 +95,7 @@ export function validateJobData(data) {
     validateInputImages(item);
     validateSaveOriginals(item);
     validateClipSkip(item);
+    validateUpscaler(item);
     validatePromptArray(item, "prompt");
     validatePromptArray(item, "negative-prompt");
 
@@ -139,6 +140,13 @@ export function validateSaveOriginals(item) {
       `"save-originals" must be a boolean: ${JSON.stringify(item)}`,
     );
   }
+}
+
+// Block-level upscaler model filename: a bare non-empty string naming the
+// safetensors file, validated on the block only, never re-validated per prompt.
+export function validateUpscaler(item) {
+  if (item?.upscaler == null) return;
+  validateString(item.upscaler, "upscaler", false);
 }
 
 export function validateClipSkip(effective, isOptional = true) {

@@ -70,3 +70,8 @@ The repository's craft standards live in the `repo-standards` skill
 (`.opencode/skills/repo-standards/SKILL.md`). Load it with the `skill` tool
 before editing code; reviews are graded against it. Module-specific conventions
 live in each module's `AGENTS.md`.
+
+## Important skills
+
+Always load the `repo-standards` skill when you are asked to implement things or you are about to change any code.
+Always load the `testing-standards` skill when you are asked to add or update unit tests, golden file tests or you are about to change any tests related code.

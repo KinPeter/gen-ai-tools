@@ -10,6 +10,7 @@ import {
   validateTries,
   validateInputImages,
   validateSaveOriginals,
+  validateUpscaler,
 } from "../../../comfyui/workflow-builder/validation.mjs";
 
 describe("validation.mjs", () => {
@@ -817,6 +818,42 @@ describe("validation.mjs", () => {
       expect(() =>
         validateJobData([{ ...block, "save-originals": "yes" }]),
       ).toThrow('"save-originals" must be a boolean');
+    });
+  });
+
+  describe("validateUpscaler", () => {
+    it("allows a block without an upscaler key", () => {
+      expect(validateUpscaler({})).toBeUndefined();
+      expect(validateUpscaler({ upscaler: null })).toBeUndefined();
+    });
+
+    it("allows a non-empty string", () => {
+      expect(
+        validateUpscaler({ upscaler: "4x-upscaler.safetensors" }),
+      ).toBeUndefined();
+    });
+
+    it("throws for a value that is not a non-empty string", () => {
+      for (const value of ["", 42, 3.14, true, [], {}]) {
+        expect(() => validateUpscaler({ upscaler: value })).toThrow(
+          '"upscaler" must be a non-empty string',
+        );
+      }
+    });
+
+    it("checks the block-level key through validateJobData", () => {
+      const block = {
+        "base-workflow": "a",
+        "output-folder": "b",
+        "filename-prefix": "c",
+        prompts: [{ prompt: ["x"] }],
+      };
+      expect(
+        validateJobData([{ ...block, upscaler: "4x-upscaler.safetensors" }]),
+      ).toBeUndefined();
+      expect(() => validateJobData([{ ...block, upscaler: 42 }])).toThrow(
+        '"upscaler" must be a non-empty string',
+      );
     });
   });
 

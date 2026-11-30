@@ -8,6 +8,7 @@ import {
 import { applyLoras } from "./loras.mjs";
 import { applyClipSkipOverride } from "./clip.mjs";
 import { applyInputImageOverrides } from "./input-images.mjs";
+import { applyUpscaleOverride } from "./upscale.mjs";
 
 /**
  * Apply sampler-level overrides: steps, cfg, seed.
@@ -100,6 +101,7 @@ export function applyOverrides(workflow, item, forceRandomSeed) {
   applyPositivePromptOverride(workflow, sampler, item);
   applyNegativePromptOverride(workflow, sampler, item);
   applyInputImageOverrides(workflow, sampler, item);
+  applyUpscaleOverride(workflow, item);
 
   if (item?.loras != null) {
     applyLoras(workflow, item);

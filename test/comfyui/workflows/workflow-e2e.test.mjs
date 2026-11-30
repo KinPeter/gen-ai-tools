@@ -1174,4 +1174,42 @@ describe("e2e workflow building: YAML input → workflow JSON", () => {
       0,
     ]);
   });
+
+  // --- upscaler override: the pair is spliced between VAEDecode and SaveImage ---
+
+  test("44 unet-upscaler: upscale pair spliced between VAEDecode and SaveImage", async () => {
+    const { workflows, golden } = await loadWithGolden("44-upscaler");
+
+    expect(workflows).toHaveLength(1);
+    const wf = workflows[0].workflow;
+    // Key order is compared explicitly because `toEqual` ignores it: the pair
+    // sits immediately after VAEDecode, directly ahead of SaveImage.
+    expect(Object.keys(wf)).toEqual(Object.keys(golden[0].workflow));
+    expect(wf.UpscaleModelLoader).toEqual({
+      class_type: "UpscaleModelLoader",
+      inputs: { model_name: "4x-upscaler.safetensors" },
+    });
+    expect(wf.ImageUpscaleWithModel).toEqual({
+      class_type: "ImageUpscaleWithModel",
+      inputs: {
+        upscale_model: ["UpscaleModelLoader", 0],
+        image: ["VAEDecode_1", 0],
+      },
+    });
+    // The upscale node's input key order is load-bearing in the golden.
+    expect(Object.keys(wf.ImageUpscaleWithModel.inputs)).toEqual([
+      "upscale_model",
+      "image",
+    ]);
+    // SaveImage reads the upscale node now, and the filename prefix is untouched.
+    expect(wf.SaveImage.inputs.images).toEqual(["ImageUpscaleWithModel", 0]);
+    expect(wf.SaveImage.inputs.filename_prefix).toBe("krea2");
+    const keys = Object.keys(wf);
+    expect(keys[keys.indexOf("VAEDecode_1") + 1]).toBe("UpscaleModelLoader");
+    expect(keys[keys.indexOf("SaveImage") - 1]).toBe("ImageUpscaleWithModel");
+    // The sampler still feeds VAEDecode, and the loader is untouched.
+    expect(wf.VAEDecode_1.inputs.samples).toEqual(["Sampler", 0]);
+    expect(wf.Sampler.inputs.model).toEqual(["UNETLoader_Base", 0]);
+    expect(wf.Sampler.inputs.seed).not.toBe(704601);
+  });
 });

@@ -1,0 +1,7 @@
+# e2e-44: upscaler override on the UNET base — UpscaleModelLoader + ImageUpscaleWithModel
+# pair spliced between VAEDecode and SaveImage, with SaveImage rewired to it
+- base-workflow: unet-base
+  upscaler: 4x-upscaler.safetensors
+  prompts:
+    - prompt:
+        - sharpened portrait
