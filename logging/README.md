@@ -6,9 +6,11 @@ ComfyUI generation logs live in MongoDB: database `gen-ai`, collection `image-lo
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
 | `node logging/mongodb/find-log.mjs <filename>`           | print the log entry for an image (accepts a path, any extension)                                                      |
 | `npm run log-cleanup`                                    | delete entries that have no matching file in the dist folder (`COMFY_DIST_PATH`, default repo-root `dist/`; asks Y/n) |
-| `npm run log-backup`                                     | dump the collection to `output/backup/logs_<timestamp>.json` in 3,000-entry chunks                                    |
+| `npm run log-backup`                                     | dump the collection to `<output>/backup/logs_<timestamp>.json` in 3,000-entry chunks                                  |
 | `node logging/mongodb/bulk-upload-log.mjs a.json,b.json` | insert entries from JSON log files in batches of 3,000                                                                |
 
 Log Finder UI: run `npm run tools-hub`, then open `/logfinder` (page at `logging/logfinder-ui/index.html`, backed by `/api/logging/find-log`).
+
+`<output>` is repo-root `output/` unless `COMFY_OUTPUT_PATH` is set (must be absolute).
 
 Run the tests with `npm run test:coverage` — the logging scripts are covered under `test/logging/mongodb/`.

@@ -4,9 +4,7 @@ import { mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { resolveDistPath } from "../utils/paths.mjs";
-
-const LOCAL_OUTPUT_PATH = path.join(import.meta.dirname, "..", "..", "output");
+import { resolveDistPath, resolveOutputPath } from "../utils/paths.mjs";
 
 export function distPathFor({ distBaseDir, filename, relativeDir = "" }) {
   return path.join(
@@ -49,7 +47,7 @@ function safeRelativeDir(baseDir, targetDir) {
 export async function convertOutputs(
   saved,
   {
-    outputBaseDir = LOCAL_OUTPUT_PATH,
+    outputBaseDir = resolveOutputPath(process.env),
     distBaseDir = resolveDistPath(process.env),
   } = {},
 ) {
@@ -95,9 +93,8 @@ const isMain =
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 
 if (isMain) {
-  const root = path.join(import.meta.dirname, "..", "..");
   await convertAll({
-    outputDir: path.join(root, "output"),
+    outputDir: resolveOutputPath(process.env),
     distDir: resolveDistPath(process.env),
   });
 }

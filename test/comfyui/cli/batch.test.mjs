@@ -144,6 +144,21 @@ describe("batch orchestrator", () => {
     expect(options.distBaseDir).toBe(tmpDist);
   });
 
+  it("passes the resolved output folder to saveOutputs, convertOutputs and the log path", async () => {
+    primePipeline();
+    const tmpOutput = path.join(os.tmpdir(), "batch-test-output");
+    vi.stubEnv("COMFY_OUTPUT_PATH", tmpOutput);
+    await expect(main()).resolves.toBe(true);
+    const [saveArgs] = mocks.saveOutputs.mock.calls.at(-1);
+    expect(saveArgs.destBaseDir).toBe(tmpOutput);
+    const [, convertOpts] = mocks.convertOutputs.mock.calls.at(-1);
+    expect(convertOpts.outputBaseDir).toBe(tmpOutput);
+    const [logArgs] = mocks.addToLog.mock.calls.at(-1);
+    expect(logArgs.logPath).toBe(
+      path.join(tmpOutput, "logs", "test_20260101000000.json"),
+    );
+  });
+
   it("reports the asset base and looks for the input inside it", async () => {
     primePipeline();
     // Only calls recorded from here on count, so this test binds to its own run.

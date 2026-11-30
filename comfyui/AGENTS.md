@@ -7,7 +7,7 @@ Batch image generation against a ComfyUI backend (local or a RunPod pod): build 
 ## Entry points
 
 - `batch.mjs` — `npm run comfy-batch -- <input-name>` (or `comfy-batch <input-name>` after `source ./session.sh`). Finds `<input-name>.yaml` by name anywhere under `<COMFY_ASSETS_PATH>/inputs`, runs every generated workflow sequentially, exits 1 if any job fails.
-- `jobs/convert.mjs` — `npm run convert-all`: re-converts every PNG under `output/` into the dist folder (`COMFY_DIST_PATH`, default repo-root `dist/`).
+- `jobs/convert.mjs` — `npm run convert-all`: re-converts every PNG under the output folder (`COMFY_OUTPUT_PATH`, default repo-root `output/`) into the dist folder (`COMFY_DIST_PATH`, default repo-root `dist/`).
 
 ## Architecture
 
@@ -17,8 +17,8 @@ Batch image generation against a ComfyUI backend (local or a RunPod pod): build 
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `workflow-builder/` | Input YAML + base workflow JSON → queueable workflow JSON                                                                       |
 | `jobs/comfy.mjs`    | `POST /prompt`, poll `GET /history/{id}`, fetch images via `GET /view`, `POST /api/free`                                        |
-| `jobs/save.mjs`     | Download images, write them to `output/`, delete PNG originals after conversion                                                 |
-| `jobs/convert.mjs`  | PNG → JPG with Sharp (quality 90), mirrors `output/` subfolders into the dist folder                                            |
+| `jobs/save.mjs`     | Download images, write them to the output folder, delete PNG originals after conversion                                         |
+| `jobs/convert.mjs`  | PNG → JPG with Sharp (quality 90), mirrors the output folder's subfolders into the dist folder                                  |
 | `jobs/log.mjs`      | Build log entries from the final workflow, upload them to MongoDB                                                               |
 | `jobs/config.mjs`   | Server URL + poll interval + `COMFY_ASSETS_PATH` asset folders                                                                  |
 | `utils/`            | CLI args, filename/timestamp helpers, history→image collection, safe path resolution, asset lookup by name, asset-base defaults |
@@ -57,19 +57,19 @@ Pipeline in `workflow-builder/workflow.mjs`: parse YAML → `validateJobData` �
 
 ### Output conventions
 
-- Raw image: `output/<output-folder>/<prefix>_YYYYMMDDHHmmss.<ext>` (`_<n>` for multi-image jobs); the extension comes from the ComfyUI filename
-- JPG: `<dist>/<output-folder>/<prefix>_YYYYMMDDHHmmss.jpg` (mirrors `output/` subfolders); `<dist>` is repo-root `dist/` unless `COMFY_DIST_PATH` is set (see `comfyui/utils/paths.mjs`)
+- Raw image: `<output>/<output-folder>/<prefix>_YYYYMMDDHHmmss.<ext>` (`_<n>` for multi-image jobs); the extension comes from the ComfyUI filename; `<output>` is repo-root `output/` unless `COMFY_OUTPUT_PATH` is set (see `comfyui/utils/paths.mjs`)
+- JPG: `<dist>/<output-folder>/<prefix>_YYYYMMDDHHmmss.jpg` (mirrors the output folder's subfolders); `<dist>` is repo-root `dist/` unless `COMFY_DIST_PATH` is set (see `comfyui/utils/paths.mjs`)
 - PNG originals are deleted after conversion unless `COMFY_KEEP_ORIGINALS=true`
 - Log entry per image, keyed in MongoDB by the extension-stripped filename: input settings plus `model` (the `ckpt_name` of the checkpoint, or the `unet_name` of a `UNETLoader` base workflow), `prompt`, `negative-prompt`, `steps`, `cfg`, `sampler`, `scheduler`, `seed`, `filename`, `generatedIn` (`m:ss`, from the `execution_start`/`execution_success` status messages), `comfyJobId`
-- `output/logs/<input>_<run-ts>.json` is still created empty at the start of a run (subfolder inputs keep their relative subfolder)
+- `<output>/logs/<input>_<run-ts>.json` is still created empty at the start of a run (subfolder inputs keep their relative subfolder)
 
 ### Path safety
 
-`utils/paths.mjs` → `resolveDestDir()` sanitizes `output-folder`: values that escape the base directory are ignored with a warning and fall back to the base. The `utils/assets.mjs` file exports `findAssetPath(baseDir, name)`: the exact `<baseDir>/<name>` join is tried first (so `sub/<name>` means that file), then `baseDir` is searched breadth-first by file name — symlinked files are matched, symlinked folders and `node_modules`/`.git` are skipped, so the walk cannot cycle. It errors when nothing matches or the name matches twice, and when the name escapes `baseDir`; inputs and base workflows are located through it, so their depth under the asset folders is free and a file name has to be unique per tree. `utils/assets.mjs` owns the asset base: `resolveAssetPaths(env)` reads `COMFY_ASSETS_PATH` (must be absolute when set) and exports `REPO_ASSET_DIRS` for the `comfyui/` fallback.
+`utils/paths.mjs` → `resolveOutputPath()` reads `COMFY_OUTPUT_PATH` (must be absolute when set, repo-root `output/` fallback) and `resolveDistPath()` reads `COMFY_DIST_PATH`; `utils/paths.mjs` → `resolveDestDir()` sanitizes `output-folder`: values that escape the base directory are ignored with a warning and fall back to the base. The `utils/assets.mjs` file exports `findAssetPath(baseDir, name)`: the exact `<baseDir>/<name>` join is tried first (so `sub/<name>` means that file), then `baseDir` is searched breadth-first by file name — symlinked files are matched, symlinked folders and `node_modules`/`.git` are skipped, so the walk cannot cycle. It errors when nothing matches or the name matches twice, and when the name escapes `baseDir`; inputs and base workflows are located through it, so their depth under the asset folders is free and a file name has to be unique per tree. `utils/assets.mjs` owns the asset base: `resolveAssetPaths(env)` reads `COMFY_ASSETS_PATH` (must be absolute when set) and exports `REPO_ASSET_DIRS` for the `comfyui/` fallback.
 
 ### Config
 
-`jobs/config.mjs`: `runpod/.active-pod.json` → `comfyUrl` (written by `start-pod`) wins over `COMFY_SERVER` from `.env`; neither set → exit 1. `COMFY_POLL_INTERVAL_MS` defaults to 5000 and must be an integer ≥ 1. `COMFY_ASSETS_PATH` names the asset base the batch reads from — absolute when set, `comfyui/` in this repo when unset or blank; `loadConfig()` reports `assetsPath`, `inputsDir` (`<assets>/inputs`) and `workflowsDir` (`<assets>/workflows`), and `utils/assets.mjs` is the single owner of that base. Logging needs `MONGODB_URI` (`logging/mongodb/client.mjs`).
+`jobs/config.mjs`: `runpod/.active-pod.json` → `comfyUrl` (written by `start-pod`) wins over `COMFY_SERVER` from `.env`; neither set → exit 1. `COMFY_POLL_INTERVAL_MS` defaults to 5000 and must be an integer ≥ 1. `COMFY_OUTPUT_PATH` names the local output folder the batch writes PNGs and run logs to — absolute when set, repo-root `output/` when unset or blank; `resolveOutputPath()` in `utils/paths.mjs` is the single owner of that base. `COMFY_ASSETS_PATH` names the asset base the batch reads from — absolute when set, `comfyui/` in this repo when unset or blank; `loadConfig()` reports `assetsPath`, `inputsDir` (`<assets>/inputs`) and `workflowsDir` (`<assets>/workflows`), and `utils/assets.mjs` is the single owner of that base. Logging needs `MONGODB_URI` (`logging/mongodb/client.mjs`).
 
 ### Testing
 

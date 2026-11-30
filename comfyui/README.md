@@ -1,12 +1,12 @@
 # ComfyUI batch generation
 
-Describe prompts in a YAML file, run one command, and get images in `output/`/`dist/` plus a log entry per image in MongoDB. Works against a local ComfyUI or a RunPod pod.
+Describe prompts in a YAML file, run one command, and get images in `output/`/`dist/` plus a log entry per image in MongoDB. The `output/` folder is the repo-root `output/` unless `COMFY_OUTPUT_PATH` is set. Works against a local ComfyUI or a RunPod pod.
 
 ## Run
 
 ```sh
 npm run comfy-batch -- <input-name>     # finds <input-name>.yaml under COMFY_ASSETS_PATH/inputs
-npm run convert-all                     # re-convert every PNG in output/ to dist/
+npm run convert-all                     # re-convert every PNG in the output folder to dist/
 ```
 
 Assets come from `COMFY_ASSETS_PATH` — inputs from its `inputs/` folder, base workflow JSONs from its `workflows/` folder. The variable must be an absolute path; unset or blank, both trees fall back to `comfyui/inputs/` and `comfyui/workflows/` in this repo, so the lookup never depends on the current directory. A name is tried as an exact path first (`comfy-batch archive/new-images`), otherwise it is found by file name at any depth (`comfy-batch new-images` finds `inputs/whatever/new-images.yaml`, `base-workflow: krea2` finds `workflows/new/krea2/krea2.json`); `node_modules/` and `.git/` are skipped, so point the variable at a dedicated assets folder rather than a whole ComfyUI installation. File names must be unique inside each tree — a duplicate is reported as ambiguous. Extensions are optional both ways, so `comfy-batch new-images.yaml` works too.
@@ -18,7 +18,7 @@ Pod lifecycle helpers (`start-pod`, `stop-pod`) are in [runpod/](../runpod/READM
 1. Resolve the ComfyUI server (active pod state `runpod/.active-pod.json`, written by `start-pod`, first, else `COMFY_SERVER`) and the asset base `COMFY_ASSETS_PATH`.
 2. Parse the input YAML into one workflow per prompt × `tries` (brace variants multiply the count).
 3. Queue each workflow (`POST /prompt`), poll `/history/{id}` until success, download the images via `/view`.
-4. Save PNGs under `output/<output-folder>/`, convert to JPG in the dist folder (`COMFY_DIST_PATH`, default repo-root `dist/`; mirrors subfolders), then delete the PNGs unless `COMFY_KEEP_ORIGINALS=true`.
+4. Save PNGs under `<output>/<output-folder>/` (default repo-root `output/`, override with `COMFY_OUTPUT_PATH`), convert to JPG in the dist folder (`COMFY_DIST_PATH`, default repo-root `dist/`; mirrors subfolders), then delete the PNGs unless `COMFY_KEEP_ORIGINALS=true`.
 5. Upload a log entry per image to MongoDB (`gen-ai.image-logs`, keyed by the filename without extension).
 6. Free GPU memory (`POST /api/free`) at the end.
 
@@ -28,7 +28,7 @@ A list of blocks; each block shares its settings across a `prompts` list, and pe
 
 ```yaml
 - base-workflow: juggernaut # <COMFY_ASSETS_PATH>/workflows/juggernaut.json, required
-  output-folder: rover-city # subfolder of output/
+  output-folder: rover-city # subfolder of the output folder
   filename-prefix: rover
   steps: 20
   cfg: 3.5
@@ -70,11 +70,13 @@ Full details: `input-guidelines.md` in the asset base (`<COMFY_ASSETS_PATH>/docs
 
 ## Outputs
 
-| Path                                          | Contents                                      |
-| --------------------------------------------- | --------------------------------------------- |
-| `output/<folder>/<prefix>_YYYYMMDDHHmmss.png` | raw image (`_<n>` for multi-image jobs)       |
-| `dist/<folder>/<prefix>_YYYYMMDDHHmmss.jpg`   | converted copy, mirrors `output/` subfolders  |
-| `output/logs/<input>_<run-ts>.json`           | created empty per run (entries go to MongoDB) |
+| Path                                            | Contents                                       |
+| ----------------------------------------------- | ---------------------------------------------- |
+| `<output>/<folder>/<prefix>_YYYYMMDDHHmmss.png` | raw image (`_<n>` for multi-image jobs)        |
+| `dist/<folder>/<prefix>_YYYYMMDDHHmmss.jpg`     | converted copy, mirrors `<output>/` subfolders |
+| `<output>/logs/<input>_<run-ts>.json`           | created empty per run (entries go to MongoDB)  |
+
+`<output>` is repo-root `output/` unless `COMFY_OUTPUT_PATH` is set (must be absolute).
 
 ## Environment (`.env`)
 
@@ -82,6 +84,7 @@ Full details: `input-guidelines.md` in the asset base (`<COMFY_ASSETS_PATH>/docs
 | ------------------------ | --------------------------- | --------------------------------------------------------------------------------------- |
 | `COMFY_SERVER`           | yes, unless a pod is active | ComfyUI base URL, e.g. `http://127.0.0.1:8188`                                          |
 | `COMFY_ASSETS_PATH`      | no (default `comfyui/`)     | Absolute asset base: its `inputs/` and `workflows/` trees are read by name at any depth |
+| `COMFY_OUTPUT_PATH`      | no (default `output/`)      | Absolute local output folder for raw PNGs and run logs                                  |
 | `COMFY_POLL_INTERVAL_MS` | no (default `5000`)         | History poll interval while waiting                                                     |
 | `COMFY_KEEP_ORIGINALS`   | no (default `false`)        | Keep the PNG originals after conversion                                                 |
 | `MONGODB_URI`            | yes for logging             | MongoDB connection for log uploads                                                      |

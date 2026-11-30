@@ -97,6 +97,27 @@ describe("output jobs", () => {
     }
   });
 
+  it("resolves the output base from COMFY_OUTPUT_PATH when none is given", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "img-output-env-out-"));
+    dirs.push(root);
+    // The png sits in a subfolder of the output base, so the relative dir
+    // from the base is what distinguishes the override from the repo default.
+    const nested = path.join(root, "nested");
+    await mkdir(nested, { recursive: true });
+    await writeFile(path.join(nested, "ok.png"), png);
+    vi.stubEnv("COMFY_OUTPUT_PATH", root);
+    try {
+      await convertOutputs([{ destDir: nested, filename: "ok.png" }], {
+        distBaseDir: path.join(root, "dist"),
+      });
+      expect(
+        (await readFile(path.join(root, "dist", "nested", "ok.jpg"))).length,
+      ).toBeGreaterThan(0);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("collects nested PNGs and keeps conversion failures isolated", async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), "img-nested-"));
     dirs.push(root);

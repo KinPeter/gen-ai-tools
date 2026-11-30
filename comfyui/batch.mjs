@@ -13,15 +13,14 @@ import { cleanupOriginals, saveOutputs } from "./jobs/save.mjs";
 import { convertOutputs } from "./jobs/convert.mjs";
 import { addToLog } from "./jobs/log.mjs";
 import { timestamp } from "./utils/naming.mjs";
-import { resolveDistPath } from "./utils/paths.mjs";
+import { resolveDistPath, resolveOutputPath } from "./utils/paths.mjs";
 import { getImageLogConnection } from "../logging/mongodb/client.mjs";
 
-const LOCAL_OUTPUT_PATH = path.join(import.meta.dirname, "..", "output");
 const KEEP_ORIGINALS = process.env.COMFY_KEEP_ORIGINALS === "true";
 
 export async function runJob(
   job,
-  { config, dbConnection, logPath, logEntries, distBaseDir },
+  { config, dbConnection, outputBaseDir, logPath, logEntries, distBaseDir },
 ) {
   try {
     const promptId = await queuePrompt(config.server, job.workflow);
@@ -31,7 +30,7 @@ export async function runJob(
     });
     const saved = await saveOutputs({
       server: config.server,
-      destBaseDir: LOCAL_OUTPUT_PATH,
+      destBaseDir: outputBaseDir,
       shouldKeepOriginals: KEEP_ORIGINALS,
       input: job.input,
       historyEntry,
@@ -46,7 +45,7 @@ export async function runJob(
       dbConnection,
     });
     await convertOutputs(saved, {
-      outputBaseDir: LOCAL_OUTPUT_PATH,
+      outputBaseDir,
       distBaseDir,
     });
     if (!KEEP_ORIGINALS) {
@@ -66,10 +65,12 @@ export async function main() {
   console.log(`Assets: ${config.assetsPath}`);
   const distBaseDir = resolveDistPath(process.env);
   console.log(`Dist: ${distBaseDir}`);
+  const outputBaseDir = resolveOutputPath(process.env);
+  console.log(`Output: ${outputBaseDir}`);
   const name = requireInputName();
   const dbConnection = await getImageLogConnection();
   const runTs = timestamp();
-  const logPath = path.join(LOCAL_OUTPUT_PATH, "logs", `${name}_${runTs}.json`);
+  const logPath = path.join(outputBaseDir, "logs", `${name}_${runTs}.json`);
   const logEntries = [];
   // Local json logging is disabled
   // await writeLog(logPath, logEntries);
@@ -88,6 +89,7 @@ export async function main() {
     const ok = await runJob(jobs[i], {
       config,
       dbConnection,
+      outputBaseDir,
       logPath,
       logEntries,
       distBaseDir,

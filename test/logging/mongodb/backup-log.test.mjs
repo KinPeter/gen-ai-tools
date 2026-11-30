@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { resolve } from "node:path";
+import os from "node:os";
+import path, { resolve } from "node:path";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const TEMP_DIR = new URL("./test-temp", import.meta.url).pathname;
@@ -311,6 +312,33 @@ describe("backup-log", () => {
 
       // Check that at least one call includes "logs_" and ".json"
       expect(writeFileSync).toHaveBeenCalledTimes(2);
+    });
+
+    it("resolves the backup folder from COMFY_OUTPUT_PATH", async () => {
+      const tmpOutput = path.join(os.tmpdir(), "backup-log-output-override");
+      // Save and restore the variable by hand so the module-level MONGODB_URI
+      // stub survives — an unstub-all would drop it.
+      const savedOutputPath = process.env.COMFY_OUTPUT_PATH;
+      process.env.COMFY_OUTPUT_PATH = tmpOutput;
+      const fakeConn = createFakeConnection();
+      vi.spyOn(clientModule, "getImageLogConnection").mockResolvedValue(
+        fakeConn,
+      );
+
+      const { mkdirSync, writeFileSync } = await import("node:fs");
+
+      try {
+        await main();
+        expect(mkdirSync).toHaveBeenCalledWith(
+          path.join(tmpOutput, "backup"),
+          expect.anything(),
+        );
+        const outPath = writeFileSync.mock.calls.at(-1)[0];
+        expect(outPath.startsWith(path.join(tmpOutput, "backup"))).toBe(true);
+      } finally {
+        if (savedOutputPath === undefined) delete process.env.COMFY_OUTPUT_PATH;
+        else process.env.COMFY_OUTPUT_PATH = savedOutputPath;
+      }
     });
 
     it("produces compact timestamp from naming utility in main()", async () => {

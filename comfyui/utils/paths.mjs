@@ -63,6 +63,34 @@ export function resolveDestDir(baseDir, outputFolder) {
   return base;
 }
 
+/**
+ * Resolve a base directory from the environment. The variable is taken
+ * literally and must be absolute, so the base never depends on the current
+ * directory; unset or blank falls back to the repo-root default.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @param {string} envVar name of the environment variable
+ * @param {string} repoFallback directory used when the variable is unset or blank
+ * @returns {string} the resolved base directory
+ * @throws when a value that is set is not an absolute path.
+ */
+function resolveBaseDir(env, envVar, repoFallback) {
+  const raw = env[envVar];
+  const value = raw == null ? "" : String(raw).trim();
+  if (value === "") return repoFallback;
+  if (!path.isAbsolute(value)) {
+    throw new Error(
+      `${envVar} must be an absolute path: ${JSON.stringify(value)}`,
+    );
+  }
+  const normalized = path.normalize(value);
+  // Keep the result a bare directory path: strip a trailing separator so it
+  // compares cleanly with the repo-root default (root itself keeps its slash).
+  return normalized === path.sep
+    ? normalized
+    : normalized.replace(/[/\\]+$/, "");
+}
+
 // Repo-root dist/ is the fallback when COMFY_DIST_PATH is unset, so the
 // example files and the tooling in this repo keep working in a clean checkout.
 // This file owns that base; every consumer resolves the dist folder through
@@ -79,18 +107,28 @@ export const REPO_DIST_DIR = path.join(import.meta.dirname, "..", "..", "dist");
  * @throws when a value that is set is not an absolute path.
  */
 export function resolveDistPath(env = process.env) {
-  const raw = env.COMFY_DIST_PATH;
-  const value = raw == null ? "" : String(raw).trim();
-  if (value === "") return REPO_DIST_DIR;
-  if (!path.isAbsolute(value)) {
-    throw new Error(
-      `COMFY_DIST_PATH must be an absolute path: ${JSON.stringify(value)}`,
-    );
-  }
-  const normalized = path.normalize(value);
-  // Keep the result a bare directory path: strip a trailing separator so it
-  // compares cleanly with the repo-root default (root itself keeps its slash).
-  return normalized === path.sep
-    ? normalized
-    : normalized.replace(/[/\\]+$/, "");
+  return resolveBaseDir(env, "COMFY_DIST_PATH", REPO_DIST_DIR);
+}
+
+// Repo-root output/ is the fallback when COMFY_OUTPUT_PATH is unset, so the
+// tooling in this repo keeps working in a clean checkout. This file owns that
+// base; every consumer resolves the output folder through resolveOutputPath().
+export const REPO_OUTPUT_DIR = path.join(
+  import.meta.dirname,
+  "..",
+  "..",
+  "output",
+);
+
+/**
+ * Resolve the output base from the environment. COMFY_OUTPUT_PATH is taken
+ * literally and must be absolute, so the output never depends on the current
+ * directory; unset or blank falls back to repo-root output/.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {string} the output base directory
+ * @throws when a value that is set is not an absolute path.
+ */
+export function resolveOutputPath(env = process.env) {
+  return resolveBaseDir(env, "COMFY_OUTPUT_PATH", REPO_OUTPUT_DIR);
 }

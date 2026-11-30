@@ -24,8 +24,10 @@ import {
   isFileHere,
   isInsideDir,
   REPO_DIST_DIR,
+  REPO_OUTPUT_DIR,
   resolveDestDir,
   resolveDistPath,
+  resolveOutputPath,
 } from "../../../comfyui/utils/paths.mjs";
 import { collectOutputImages } from "../../../comfyui/utils/outputs.mjs";
 import {
@@ -304,5 +306,41 @@ describe("resolveDistPath", () => {
     expect(() => resolveDistPath({ COMFY_DIST_PATH: "relative/dist" })).toThrow(
       /COMFY_DIST_PATH must be an absolute path/,
     );
+  });
+});
+
+// resolveOutputPath owns the output base: blank falls back to repo-root
+// output/, a set value is taken literally and must be absolute. Same contract
+// as resolveDistPath, different fallback and variable. No file access here —
+// pure string handling.
+describe("resolveOutputPath", () => {
+  it("is absolute and named output", () => {
+    expect(path.isAbsolute(REPO_OUTPUT_DIR)).toBe(true);
+    expect(path.basename(REPO_OUTPUT_DIR)).toBe("output");
+  });
+
+  it("falls back to repo-root output when unset or blank", () => {
+    expect(resolveOutputPath({})).toBe(REPO_OUTPUT_DIR);
+    expect(resolveOutputPath({ COMFY_OUTPUT_PATH: "" })).toBe(REPO_OUTPUT_DIR);
+    expect(resolveOutputPath({ COMFY_OUTPUT_PATH: "   " })).toBe(
+      REPO_OUTPUT_DIR,
+    );
+  });
+
+  it("takes a set absolute path literally, trimmed and normalized", () => {
+    const tmp = path.join(os.tmpdir(), "resolve-output-path-test");
+    expect(resolveOutputPath({ COMFY_OUTPUT_PATH: tmp })).toBe(tmp);
+    expect(resolveOutputPath({ COMFY_OUTPUT_PATH: `  ${tmp}  ` })).toBe(tmp);
+    expect(
+      resolveOutputPath({
+        COMFY_OUTPUT_PATH: `${tmp}/../resolve-output-path-test/`,
+      }),
+    ).toBe(tmp);
+  });
+
+  it("throws for a set non-absolute path", () => {
+    expect(() =>
+      resolveOutputPath({ COMFY_OUTPUT_PATH: "relative/output" }),
+    ).toThrow(/COMFY_OUTPUT_PATH must be an absolute path/);
   });
 });

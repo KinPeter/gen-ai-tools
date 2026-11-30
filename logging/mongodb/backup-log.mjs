@@ -1,11 +1,12 @@
+import "dotenv/config";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { getImageLogConnection } from "./client.mjs";
 import { destFileName, timestamp } from "../../comfyui/utils/naming.mjs";
+import { resolveOutputPath } from "../../comfyui/utils/paths.mjs";
 
 const ENTRIES_PER_FILE = 3_000;
-const OUTPUT_DIR = "output/backup";
 
 /**
  * Split an array into chunks of the given size.
@@ -60,6 +61,7 @@ export function writeBackupFile(entries, outputPath) {
 }
 
 export async function main() {
+  const outputDir = path.join(resolveOutputPath(process.env), "backup");
   const connection = await getImageLogConnection();
   const ts = timestamp();
 
@@ -79,7 +81,7 @@ export async function main() {
     `Split into ${fileCount} file(s) (${ENTRIES_PER_FILE} entries per file)`,
   );
 
-  mkdirSync(OUTPUT_DIR, { recursive: true });
+  mkdirSync(outputDir, { recursive: true });
 
   for (let i = 0; i < fileCount; i++) {
     const filename = destFileName({
@@ -88,14 +90,14 @@ export async function main() {
       index: i,
       ext: ".json",
     });
-    const outputPath = path.resolve(OUTPUT_DIR, filename);
+    const outputPath = path.join(outputDir, filename);
     console.log(
-      `Writing to ${OUTPUT_DIR}/${filename} (${chunks[i].length} entries)`,
+      `Writing to ${outputDir}/${filename} (${chunks[i].length} entries)`,
     );
     writeBackupFile(chunks[i], outputPath);
   }
 
-  console.log(`Wrote ${fileCount} backup file(s) to ${OUTPUT_DIR}/`);
+  console.log(`Wrote ${fileCount} backup file(s) to ${outputDir}/`);
 
   try {
     await connection.client.close();
