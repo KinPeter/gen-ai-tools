@@ -154,6 +154,34 @@ describe("workflow expansion", () => {
   });
 });
 
+// save-originals is a local job-flow option: it rides along in job.input but
+// never reaches the workflow that is queued to the ComfyUI endpoint.
+describe("save-originals input option", () => {
+  it("flows through job.input and never into the workflow", async () => {
+    await withTempTree(
+      {
+        "workflows/diag-base.json": BASE_JSON,
+        "inputs/save-originals.yaml":
+          "- base-workflow: diag-base\n  save-originals: true\n  prompts: [{prompt: [kept]}]\n" +
+          "- base-workflow: diag-base\n  prompts: [{prompt: [plain]}]\n",
+      },
+      async (root) => {
+        const jobs = await loadWorkflows(
+          "save-originals",
+          path.join(root, "inputs"),
+          path.join(root, "workflows"),
+        );
+        expect(jobs).toHaveLength(2);
+        expect(jobs[0].input["save-originals"]).toBe(true);
+        expect(jobs[1].input["save-originals"]).toBeUndefined();
+        expect(JSON.stringify(jobs[0].workflow)).not.toContain(
+          "save-originals",
+        );
+      },
+    );
+  });
+});
+
 // Inputs and base workflows are located by file name under the asset folders,
 // so their depth is free, a qualified name still points where it says, and a
 // base file is opened once per run however many items ask for it.

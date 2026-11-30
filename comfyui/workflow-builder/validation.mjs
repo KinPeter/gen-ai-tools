@@ -93,6 +93,7 @@ export function validateJobData(data) {
     // Optional complex fields.
     validateLoras(item);
     validateInputImages(item);
+    validateSaveOriginals(item);
     validateClipSkip(item);
     validatePromptArray(item, "prompt");
     validatePromptArray(item, "negative-prompt");
@@ -123,6 +124,19 @@ export function validatePromptArray(effective, fieldName, isOptional = true) {
   if (!Array.isArray(effective[fieldName])) {
     throw new Error(
       `"${fieldName}" must be a list of strings: ${JSON.stringify(effective)}`,
+    );
+  }
+}
+
+// save-originals is a local job-flow flag: it never reaches the ComfyUI
+// endpoint, it only keeps the PNG originals in the output folder when the
+// COMFY_KEEP_ORIGINALS env var is false. Only "true" changes the flow, so
+// any other value is a mistake and is rejected rather than silently ignored.
+export function validateSaveOriginals(item) {
+  if (item?.["save-originals"] == null) return;
+  if (typeof item["save-originals"] !== "boolean") {
+    throw new Error(
+      `"save-originals" must be a boolean: ${JSON.stringify(item)}`,
     );
   }
 }

@@ -9,6 +9,7 @@ import {
   validateSeed,
   validateTries,
   validateInputImages,
+  validateSaveOriginals,
 } from "../../../comfyui/workflow-builder/validation.mjs";
 
 describe("validation.mjs", () => {
@@ -775,6 +776,47 @@ describe("validation.mjs", () => {
           ]),
         ),
       ).toBe(inputsError);
+    });
+  });
+
+  describe("validateSaveOriginals", () => {
+    it("allows a block without a save-originals key", () => {
+      expect(validateSaveOriginals({})).toBeUndefined();
+      expect(validateSaveOriginals({ "save-originals": null })).toBeUndefined();
+    });
+
+    it("allows booleans", () => {
+      expect(validateSaveOriginals({ "save-originals": true })).toBeUndefined();
+      expect(
+        validateSaveOriginals({ "save-originals": false }),
+      ).toBeUndefined();
+    });
+
+    it("throws for a value that is not a boolean", () => {
+      // "yes"/"on" are strings in YAML, 1 is a number, and "true" is a string.
+      for (const value of ["yes", "on", "true", "1", 1, 0, [], {}]) {
+        expect(() =>
+          validateSaveOriginals({ "save-originals": value }),
+        ).toThrow('"save-originals" must be a boolean');
+      }
+    });
+
+    it("checks the block-level key through validateJobData", () => {
+      const block = {
+        "base-workflow": "a",
+        "output-folder": "b",
+        "filename-prefix": "c",
+        prompts: [{ prompt: ["x"] }],
+      };
+      expect(
+        validateJobData([{ ...block, "save-originals": true }]),
+      ).toBeUndefined();
+      expect(
+        validateJobData([{ ...block, "save-originals": false }]),
+      ).toBeUndefined();
+      expect(() =>
+        validateJobData([{ ...block, "save-originals": "yes" }]),
+      ).toThrow('"save-originals" must be a boolean');
     });
   });
 

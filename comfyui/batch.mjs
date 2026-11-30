@@ -28,10 +28,14 @@ export async function runJob(
     const historyEntry = await waitForCompletion(config.server, promptId, {
       pollIntervalMs: config.pollIntervalMs,
     });
+    // The input option can only keep the PNGs when the env var is false —
+    // the env var always wins.
+    const shouldKeepOriginals =
+      KEEP_ORIGINALS || job.input?.["save-originals"] === true;
     const saved = await saveOutputs({
       server: config.server,
       destBaseDir: outputBaseDir,
-      shouldKeepOriginals: KEEP_ORIGINALS,
+      shouldKeepOriginals,
       input: job.input,
       historyEntry,
     });
@@ -48,7 +52,7 @@ export async function runJob(
       outputBaseDir,
       distBaseDir,
     });
-    if (!KEEP_ORIGINALS) {
+    if (!shouldKeepOriginals) {
       await cleanupOriginals(saved);
     }
     return true;

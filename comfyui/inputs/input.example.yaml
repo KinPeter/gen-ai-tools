@@ -35,6 +35,7 @@
 - base-workflow: example-base-workflow
   output-folder: bp-cyberpunk
   filename-prefix: bp-cp
+  save-originals: true
   steps: 1
   cfg: 4.0
   sampler: lcm

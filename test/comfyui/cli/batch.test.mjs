@@ -174,3 +174,84 @@ describe("batch orchestrator", () => {
     );
   });
 });
+
+describe("save-originals input option", () => {
+  // save-originals is only evaluated per job from job.input, so each test
+  // swaps mocks.jobs and, when the env var matters, reloads batch.mjs fresh.
+  // saveOutputs and cleanupOriginals accumulate calls across tests, so the
+  // assertions below only count the call this test makes.
+  const originalJobs = mocks.jobs;
+
+  beforeEach(() => {
+    mocks.saveOutputs.mockClear();
+    mocks.cleanupOriginals.mockClear();
+  });
+
+  afterEach(() => {
+    mocks.jobs = originalJobs;
+    // The file's top-level import was evaluated with the module-level
+    // "true"; leave the env at that state for the tests that follow.
+    process.env.COMFY_KEEP_ORIGINALS = "true";
+  });
+
+  it("keeps originals when the env var is false and the block sets save-originals: true", async () => {
+    process.env.COMFY_KEEP_ORIGINALS = "false";
+    vi.resetModules();
+    const { main: freshMain } = await import("../../../comfyui/batch.mjs");
+    mocks.jobs = [{ workflow: {}, input: { "save-originals": true } }];
+    primePipeline();
+    await expect(freshMain()).resolves.toBe(true);
+    expect(mocks.saveOutputs.mock.calls.at(-1)[0].shouldKeepOriginals).toBe(
+      true,
+    );
+    expect(mocks.cleanupOriginals).not.toHaveBeenCalled();
+  });
+
+  it("keeps originals when the env var is true and the block omits save-originals", async () => {
+    mocks.jobs = [{ workflow: {}, input: {} }];
+    primePipeline();
+    await expect(main()).resolves.toBe(true);
+    expect(mocks.saveOutputs.mock.calls.at(-1)[0].shouldKeepOriginals).toBe(
+      true,
+    );
+    expect(mocks.cleanupOriginals).not.toHaveBeenCalled();
+  });
+
+  it("keeps originals when the env var is true and the block sets save-originals: false", async () => {
+    // The env var wins over the input option: even an explicit false cannot
+    // make the loop delete the PNGs.
+    mocks.jobs = [{ workflow: {}, input: { "save-originals": false } }];
+    primePipeline();
+    await expect(main()).resolves.toBe(true);
+    expect(mocks.saveOutputs.mock.calls.at(-1)[0].shouldKeepOriginals).toBe(
+      true,
+    );
+    expect(mocks.cleanupOriginals).not.toHaveBeenCalled();
+  });
+
+  it("deletes originals when the env var is false and the block sets save-originals: false", async () => {
+    process.env.COMFY_KEEP_ORIGINALS = "false";
+    vi.resetModules();
+    const { main: freshMain } = await import("../../../comfyui/batch.mjs");
+    mocks.jobs = [{ workflow: {}, input: { "save-originals": false } }];
+    primePipeline();
+    await expect(freshMain()).resolves.toBe(true);
+    expect(mocks.saveOutputs.mock.calls.at(-1)[0].shouldKeepOriginals).toBe(
+      false,
+    );
+    expect(mocks.cleanupOriginals).toHaveBeenCalled();
+  });
+
+  it("deletes originals when the env var is false and the block omits save-originals", async () => {
+    process.env.COMFY_KEEP_ORIGINALS = "false";
+    vi.resetModules();
+    const { main: freshMain } = await import("../../../comfyui/batch.mjs");
+    mocks.jobs = [{ workflow: {}, input: {} }];
+    primePipeline();
+    await expect(freshMain()).resolves.toBe(true);
+    expect(mocks.saveOutputs.mock.calls.at(-1)[0].shouldKeepOriginals).toBe(
+      false,
+    );
+    expect(mocks.cleanupOriginals).toHaveBeenCalled();
+  });
+});
