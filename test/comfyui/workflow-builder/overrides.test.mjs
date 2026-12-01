@@ -99,6 +99,24 @@ describe("overrides.mjs", () => {
     expect(wf.NegativeCLIP_Base.inputs.text).toBe("bad, ugly");
   });
 
+  it("joins sentence-style items with a space (positive and negative)", () => {
+    const wf = makeBaseWorkflow();
+    applyOverrides(
+      wf,
+      {
+        prompt: ["dusk.", "A cracked bridge"],
+        "negative-prompt": ["overcast.", "muted colors"],
+      },
+      false,
+    );
+    expect(wf.PositiveCLIP_Base.inputs.text).toBe(
+      "base prompt, dusk. A cracked bridge",
+    );
+    expect(wf.NegativeCLIP_Base.inputs.text).toBe(
+      "bad, overcast. muted colors",
+    );
+  });
+
   it("appends multiple prompt parts with commas", () => {
     const wf = makeBaseWorkflow();
     applyOverrides(wf, { prompt: ["part one", "part two"] }, false);

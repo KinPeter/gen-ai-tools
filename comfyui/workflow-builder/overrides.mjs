@@ -9,6 +9,7 @@ import { applyLoras } from "./loras.mjs";
 import { applyClipSkipOverride } from "./clip.mjs";
 import { applyInputImageOverrides } from "./input-images.mjs";
 import { applyUpscaleOverride } from "./upscale.mjs";
+import { normalizeJoinedPrompt } from "./prompts.mjs";
 
 /**
  * Apply sampler-level overrides: steps, cfg, seed.
@@ -55,19 +56,26 @@ function applyFilenamePrefixOverride(workflow, item) {
 }
 
 /**
+ * Append prompt strings to a CLIP node's text, normalizing the final joined
+ * string so sentence-style items join with a space instead of a comma.
+ */
+function appendPromptToClip(clip, items) {
+  const parts = items.map((v) => String(v ?? "").trim()).filter(Boolean);
+  if (parts.length === 0) return;
+
+  const baseText = String(clip.inputs.text ?? "").trim();
+  const text = baseText ? `${baseText}, ${parts.join(", ")}` : parts.join(", ");
+  clip.inputs.text = normalizeJoinedPrompt(text);
+}
+
+/**
  * Append prompt strings to the positive CLIP node's text.
  */
 function applyPositivePromptOverride(workflow, sampler, item) {
   const positiveClip = findPositiveClip(workflow, sampler);
   if (!positiveClip || item?.prompt == null) return;
 
-  const parts = item.prompt.map((v) => String(v ?? "").trim()).filter(Boolean);
-  if (parts.length === 0) return;
-
-  const baseText = String(positiveClip.inputs.text ?? "").trim();
-  positiveClip.inputs.text = baseText
-    ? `${baseText}, ${parts.join(", ")}`
-    : parts.join(", ");
+  appendPromptToClip(positiveClip, item.prompt);
 }
 
 /**
@@ -77,15 +85,7 @@ function applyNegativePromptOverride(workflow, sampler, item) {
   const negativeClip = findNegativeClip(workflow, sampler);
   if (!negativeClip || item?.["negative-prompt"] == null) return;
 
-  const parts = item["negative-prompt"]
-    .map((v) => String(v ?? "").trim())
-    .filter(Boolean);
-  if (parts.length === 0) return;
-
-  const baseText = String(negativeClip.inputs.text ?? "").trim();
-  negativeClip.inputs.text = baseText
-    ? `${baseText}, ${parts.join(", ")}`
-    : parts.join(", ");
+  appendPromptToClip(negativeClip, item["negative-prompt"]);
 }
 
 /**

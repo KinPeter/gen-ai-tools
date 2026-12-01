@@ -86,3 +86,19 @@ export function expandBraceVariants(effective) {
     return variant;
   });
 }
+
+/**
+ * Collapse "punctuation," joins (e.g. "dusk., A cracked bridge") into a plain
+ * space, so sentence-style list items join cleanly. Normal comma lists are
+ * left untouched.
+ *
+ * Known limitations (intended, not bugs):
+ * - The regex requires whitespace after the comma, so a hand-joined string
+ *   like "dusk.,next" (no space) passes through unchanged.
+ * - Decimals / initials with a lowercase preceding letter are untouched
+ *   ("a.b, c" stays as-is) while sentence-style abbreviations collapse
+ *   ("mr., x" -> "mr. x").
+ */
+export function normalizeJoinedPrompt(text) {
+  return text.replace(/([.!?])\s*,\s+/g, "$1 ");
+}

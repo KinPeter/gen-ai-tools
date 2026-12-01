@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   expandPrompts,
   expandBraceVariants,
+  normalizeJoinedPrompt,
 } from "../../../comfyui/workflow-builder/prompts.mjs";
 
 describe("prompts.mjs", () => {
@@ -164,6 +165,48 @@ describe("prompts.mjs", () => {
       expect(result[0]["base-workflow"]).toBe("test");
       expect(result[1].steps).toBe(20);
       expect(result[1]["base-workflow"]).toBe("test");
+    });
+  });
+
+  describe("normalizeJoinedPrompt", () => {
+    it("collapses '.,' into a space (dusk., next)", () => {
+      expect(normalizeJoinedPrompt("dusk., A cracked bridge")).toBe(
+        "dusk. A cracked bridge",
+      );
+    });
+
+    it("collapses '!,' into a space", () => {
+      expect(normalizeJoinedPrompt("sun set!, no banners.")).toBe(
+        "sun set! no banners.",
+      );
+    });
+
+    it("collapses '??,' into a space", () => {
+      expect(normalizeJoinedPrompt("...??, What is left?")).toBe(
+        "...?? What is left?",
+      );
+    });
+
+    it("collapses '.!,' using the trailing punctuation", () => {
+      expect(normalizeJoinedPrompt("dusk.!, next")).toBe("dusk.! next");
+    });
+
+    it("leaves normal comma lists untouched", () => {
+      const list = "glossy, warm colors, 1girl, rover";
+      expect(normalizeJoinedPrompt(list)).toBe(list);
+    });
+
+    it("leaves decimals/initials with a lowercase preceding letter untouched", () => {
+      expect(normalizeJoinedPrompt("a.b, c")).toBe("a.b, c");
+    });
+
+    it("is a no-op for strings without sentence punctuation", () => {
+      const text = "some plain text, here";
+      expect(normalizeJoinedPrompt(text)).toBe(text);
+    });
+
+    it("returns an empty string for empty input", () => {
+      expect(normalizeJoinedPrompt("")).toBe("");
     });
   });
 });
