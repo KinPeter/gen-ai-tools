@@ -3,12 +3,14 @@ import { useColumnResize } from "../../hooks/useColumnResize";
 import { useFileBrowserState } from "../../hooks/useFileBrowserState";
 import { useFolderPath } from "../../hooks/useFolderPath";
 import { useImageLog } from "../../hooks/useImageLog";
+import { useFullscreenViewer } from "../../hooks/useFullscreenViewer";
 import { TopBar } from "../TopBar/TopBar";
 import { Column } from "../Column/Column";
 import { ResizeHandle } from "../ResizeHandle/ResizeHandle";
 import { FileBrowser } from "../FileBrowser/FileBrowser";
 import { ImageViewer } from "../ImageViewer/ImageViewer";
 import { LogViewer } from "../LogViewer/LogViewer";
+import { FullscreenViewer } from "../FullscreenViewer/FullscreenViewer";
 import "./Layout.css";
 
 /**
@@ -21,11 +23,17 @@ export function Layout() {
   const { currentPath, navigateTo } = useFolderPath();
   const browser = useFileBrowserState(currentPath, navigateTo);
 
-  // The log for the selected image is fetched per selection, in parallel with
-  // the image file request made by the Image Viewer. The lookup is keyed on the
-  // selected image path, which the endpoint normalises to the bare filename.
   const [refreshKey, setRefreshKey] = useState(0);
   const log = useImageLog(browser.selectedImagePath, refreshKey);
+
+  // Fullscreen viewer state (extracted to custom hook)
+  const {
+    fullscreenOpen,
+    fullscreenIndex,
+    openFullscreen,
+    closeFullscreen,
+    onFullscreenNav,
+  } = useFullscreenViewer(browser.imageEntries, browser);
 
   // Handle refresh: re-fetch the directory listing and re-look-up the log for
   // the image that is still selected, in the same event so React batches them.
@@ -52,6 +60,9 @@ export function Layout() {
             onNavigate={navigateTo}
             onSelect={browser.selectEntry}
             onDelete={browser.deleteEntry}
+            onToggleFullscreen={
+              browser.selectedEntry ? openFullscreen : undefined
+            }
           />
         </Column>
         <ResizeHandle index={0} width={widths[0]} onStartDrag={startDrag} />
@@ -63,6 +74,9 @@ export function Layout() {
           <ImageViewer
             imagePath={browser.selectedImagePath}
             alt={browser.selectedEntry?.name}
+            onToggleFullscreen={
+              browser.selectedEntry ? openFullscreen : undefined
+            }
           />
         </Column>
         <ResizeHandle index={1} width={widths[1]} onStartDrag={startDrag} />
@@ -77,6 +91,18 @@ export function Layout() {
           <LogViewer log={log} />
         </Column>
       </div>
+
+      {/* ── Fullscreen overlay ─────────────────────────────────────────── */}
+      {fullscreenOpen && (
+        <FullscreenViewer
+          imageEntries={browser.imageEntries}
+          imagePath={browser.selectedImagePath}
+          alt={browser.selectedEntry?.name}
+          currentIndex={fullscreenIndex}
+          onIndexChange={onFullscreenNav}
+          onExit={closeFullscreen}
+        />
+      )}
     </div>
   );
 }

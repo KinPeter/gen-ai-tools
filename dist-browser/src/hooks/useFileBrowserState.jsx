@@ -71,8 +71,19 @@ export function useFileBrowserState(currentPath, navigateTo) {
     setError,
   });
 
+  // Derive the list of image entries in file-list order (preserves the order
+  // the directory listing returns, minus folders and the ".." row).
+  // Attach a `path` property (relative to dist root) to each entry so that
+  // consumers like FullscreenViewer can compute the image URL without
+  // relying on a stale `imagePath` prop from the file-browser selection.
+  const imageEntries = entries.filter(isImageFile).map((entry) => ({
+    ...entry,
+    path: entryImagePath(currentPath, entry),
+  }));
+
   return {
     entries,
+    imageEntries,
     loading,
     error,
     selectedIndex,

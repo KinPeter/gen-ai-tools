@@ -3,6 +3,7 @@ import "./ImageViewer.css";
 import { useImageLoadState } from "../../hooks/useImageLoadState";
 import { useImageSizeObserver } from "../../hooks/useImageSizeObserver";
 import { buildImageUrl } from "../../utils/image-url.mjs";
+import { FullscreenIcon } from "../icons";
 
 /**
  * Image Viewer column: the selected image, or the empty state.
@@ -13,8 +14,15 @@ import { buildImageUrl } from "../../utils/image-url.mjs";
  * @param {string|undefined} props.alt - Name of the selected entry.
  * @param {boolean|undefined} props.isTallEnough - Test-only override: when
  *   true the filename overlay is shown instead of the below-label.
+ * @param {(() => void)|undefined} props.onToggleFullscreen - Optional callback
+ *   invoked when the fullscreen button is clicked.
  */
-export function ImageViewer({ imagePath, alt, isTallEnough }) {
+export function ImageViewer({
+  imagePath,
+  alt,
+  isTallEnough,
+  onToggleFullscreen,
+}) {
   // ── Custom hooks ────────────────────────────────────────────────────────
   const loadState = useImageLoadState();
   const sizeObserver = useImageSizeObserver(imagePath);
@@ -52,6 +60,18 @@ export function ImageViewer({ imagePath, alt, isTallEnough }) {
   // ── Render ──────────────────────────────────────────────────────────────
   return (
     <div className="image-viewer-placeholder" ref={sizeObserver.containerRef}>
+      {/* Fullscreen trigger — top-right corner */}
+      {onToggleFullscreen && (
+        <button
+          className="image-viewer-fullscreen"
+          onClick={onToggleFullscreen}
+          aria-label="Open in full screen"
+          title="Full screen"
+        >
+          <FullscreenIcon />
+        </button>
+      )}
+
       {/* Loading indicator */}
       {!loadState.isLoaded && !loadState.hasError && (
         <div

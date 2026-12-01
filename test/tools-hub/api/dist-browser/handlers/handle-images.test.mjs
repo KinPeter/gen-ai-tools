@@ -133,4 +133,36 @@ describe("handleImages", () => {
     expect(state.status).toBe(500);
     expect(state.body).toEqual({ error: "Failed to read file" });
   });
+
+  it("strips query-string cache-bust parameters from the URL", async () => {
+    await fs.promises.writeFile(path.join(baseDir, "cache.png"), PNG_BYTES);
+
+    const res = mockRes();
+    handleImages(
+      baseDir,
+      { url: "/api/dist-browser/images/cache.png?cb=0" },
+      res,
+    );
+    await res.waitForEnd();
+
+    const state = res._state();
+    expect(state.status).toBe(200);
+    expect(state.headers["Content-Type"]).toBe("image/png");
+    expect(res.bodyBytes().length).toBe(PNG_BYTES.length);
+  });
+
+  it("includes Cache-Control no-store header", async () => {
+    await fs.promises.writeFile(path.join(baseDir, "no-store.png"), PNG_BYTES);
+
+    const res = mockRes();
+    handleImages(
+      baseDir,
+      { url: "/api/dist-browser/images/no-store.png" },
+      res,
+    );
+    await res.waitForEnd();
+
+    const state = res._state();
+    expect(state.headers["Cache-Control"]).toBe("no-store");
+  });
 });

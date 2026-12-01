@@ -13,7 +13,9 @@ import {
  * Streams image files from baseDir.
  */
 export function handleImages(baseDir, req, res) {
-  const urlPath = req.url.replace(
+  // Strip query string (e.g. ?cb=0 for cache-busting) before parsing the path.
+  const cleanUrl = req.url.split("?")[0];
+  const urlPath = cleanUrl.replace(
     /^\/api\/dist-browser\/images(\/?(.+))?$/,
     "$2",
   );
@@ -51,6 +53,7 @@ export function handleImages(baseDir, req, res) {
   res.writeHead(200, {
     "Content-Type": contentType,
     "Content-Length": data.length,
+    "Cache-Control": "no-store",
   });
   res.end(data);
 }

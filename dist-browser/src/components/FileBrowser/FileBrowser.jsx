@@ -20,6 +20,7 @@ export function FileBrowser({
   onNavigate,
   onSelect,
   onDelete,
+  onToggleFullscreen,
 }) {
   const listRef = useRef(null);
 
@@ -41,6 +42,7 @@ export function FileBrowser({
     onNavigate,
     onSelect,
     onDelete,
+    onToggleFullscreen,
   });
 
   return (

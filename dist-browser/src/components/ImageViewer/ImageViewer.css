@@ -8,6 +8,41 @@
   position: relative;
 }
 
+/* ── Fullscreen trigger (top-right of viewer panel) ───────────────────────── */
+
+.image-viewer-fullscreen {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+  z-index: 1;
+}
+
+.image-viewer-fullscreen:hover {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.image-viewer-fullscreen svg {
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+
 .image-viewer-image {
   max-width: 100%;
   max-height: 100%;

@@ -5,9 +5,10 @@ import { parentFolderPath } from "../utils/last-folder";
 /**
  * Keyboard navigation for the file browser list: ArrowUp/ArrowDown walk the
  * rows (wrapping), Enter opens the selected folder or the ".." row, Backspace
- * goes up one level, Delete or "d" trashes the selected entry and Home jumps
- * to the first row. Nothing is actuated while a listing is still loading, and
- * any keyboard move drops the mouse hover highlight.
+ * goes up one level, Delete or "d" trashes the selected entry, F toggles
+ * full-screen viewer for the selected image, and Home jumps to the first row.
+ * Nothing is actuated while a listing is still loading, and any keyboard move
+ * drops the mouse hover highlight.
  */
 export function useFileBrowserKeyboard({
   entries,
@@ -18,6 +19,7 @@ export function useFileBrowserKeyboard({
   onNavigate,
   onSelect,
   onDelete,
+  onToggleFullscreen,
 }) {
   return useCallback(
     (event) => {
@@ -81,6 +83,15 @@ export function useFileBrowserKeyboard({
           }
           break;
         }
+        case "f":
+        case "F": {
+          const entry = entries[selectedIndex];
+          if (entry && !isParentEntry(entry) && entry.type === "file") {
+            event.preventDefault();
+            onToggleFullscreen?.();
+          }
+          break;
+        }
         default:
           break;
       }
@@ -94,6 +105,7 @@ export function useFileBrowserKeyboard({
       onNavigate,
       onSelect,
       onDelete,
+      onToggleFullscreen,
     ],
   );
 }
