@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import "@testing-library/jest-dom/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { ImageViewer } from "../../dist-browser/src/components/ImageViewer/ImageViewer.jsx";
 
@@ -360,6 +360,177 @@ describe("ImageViewer", () => {
           container.querySelector(".image-viewer-filename-overlay"),
         ).toBeFalsy();
       });
+    });
+  });
+
+  // ── Toolbar buttons ────────────────────────────────────────────────────
+
+  describe("toolbar buttons", () => {
+    it("renders copy image, copy filename and fullscreen buttons when imagePath is set", () => {
+      const { container } = renderImageViewer({
+        imagePath: "test.png",
+        alt: "test.png",
+        onToggleFullscreen: vi.fn(),
+      });
+      expect(container.querySelector('[aria-label="Copy image"]')).toBeTruthy();
+      expect(
+        container.querySelector('[aria-label="Copy filename"]'),
+      ).toBeTruthy();
+      expect(
+        container.querySelector('[aria-label="Open in full screen"]'),
+      ).toBeTruthy();
+    });
+
+    it("renders toolbar buttons without fullscreen when onToggleFullscreen is not provided", () => {
+      const { container } = renderImageViewer({
+        imagePath: "test.png",
+        alt: "test.png",
+      });
+      expect(container.querySelector('[aria-label="Copy image"]')).toBeTruthy();
+      expect(
+        container.querySelector('[aria-label="Copy filename"]'),
+      ).toBeTruthy();
+      expect(
+        container.querySelector('[aria-label="Open in full screen"]'),
+      ).toBeFalsy();
+    });
+
+    it("copy filename button copies the basename to the clipboard", async () => {
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
+      global.navigator.clipboard = { writeText: mockWriteText };
+
+      const { container, unmount } = render(
+        <ImageViewer
+          imagePath="folder/bg_20261201002506.jpg"
+          alt="bg_20261201002506.jpg"
+        />,
+      );
+
+      const btn = container.querySelector('[aria-label="Copy filename"]');
+      fireEvent.click(btn);
+
+      expect(mockWriteText).toHaveBeenCalledWith("bg_20261201002506.jpg");
+      unmount();
+    });
+
+    it("copy filename button copies just the basename when alt is a path", async () => {
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
+      global.navigator.clipboard = { writeText: mockWriteText };
+
+      const { container, unmount } = render(
+        <ImageViewer imagePath="folder/test.png" alt="folder/test.png" />,
+      );
+
+      const btn = container.querySelector('[aria-label="Copy filename"]');
+      fireEvent.click(btn);
+
+      expect(mockWriteText).toHaveBeenCalledWith("test.png");
+      unmount();
+    });
+
+    it("copy filename button falls back to imagePath as basename when alt is missing", async () => {
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
+      global.navigator.clipboard = { writeText: mockWriteText };
+
+      const { container, unmount } = render(
+        <ImageViewer imagePath="images/photo.jpg" />,
+      );
+
+      const btn = container.querySelector('[aria-label="Copy filename"]');
+      fireEvent.click(btn);
+
+      expect(mockWriteText).toHaveBeenCalledWith("photo.jpg");
+      unmount();
+    });
+
+    it("does not call clipboard when there is no image path", () => {
+      const mockWriteText = vi.fn().mockResolvedValue(undefined);
+      global.navigator.clipboard = { writeText: mockWriteText };
+
+      const { container, unmount } = render(<ImageViewer />);
+
+      // No toolbar buttons should exist in the empty state
+      const btn = container.querySelector('[aria-label="Copy filename"]');
+      expect(btn).toBeFalsy();
+
+      mockWriteText.mockRestore();
+      unmount();
+    });
+
+    it("copy image button fetches, converts via canvas, and writes to clipboard", async () => {
+      const drawImage = vi.fn();
+      const toBlobCalls = [];
+      const instances = [];
+
+      // Capture the real createElement before spying
+      const realCreateElement = document.createElement.bind(document);
+
+      vi.spyOn(document, "createElement").mockImplementation((tag) => {
+        if (tag === "canvas") {
+          return {
+            width: 0,
+            height: 0,
+            getContext: () => ({ drawImage }),
+            toBlob: (cb) => toBlobCalls.push(cb),
+          };
+        }
+        return realCreateElement(tag);
+      });
+
+      globalThis.URL.createObjectURL = vi.fn(() => "blob:test");
+      globalThis.URL.revokeObjectURL = vi.fn();
+
+      const ImageSpy = vi.fn(function () {
+        const inst = {
+          naturalWidth: 10,
+          naturalHeight: 10,
+          onload: null,
+          onerror: null,
+        };
+        instances.push(inst);
+        return inst;
+      });
+      global.Image = ImageSpy;
+      window.Image = ImageSpy;
+
+      const fetchSpy = vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          blob: () =>
+            Promise.resolve(new Blob([1, 2, 3], { type: "image/jpeg" })),
+        }),
+      );
+      global.fetch = fetchSpy;
+
+      const writeCb = vi.fn().mockResolvedValue(undefined);
+      global.navigator.clipboard = { write: writeCb };
+
+      const { container, unmount } = render(
+        <ImageViewer imagePath="test.png" alt="test.png" />,
+      );
+
+      const btn = container.querySelector('[aria-label="Copy image"]');
+      fireEvent.click(btn);
+
+      // Let fetch + blob resolve (microtask flush)
+      await Promise.resolve();
+      await Promise.resolve();
+
+      // Trigger the image load → canvas conversion
+      const inst = instances[0];
+      if (inst && inst.onload) inst.onload();
+      toBlobCalls.forEach((cb) =>
+        cb(new Blob([1, 2, 3], { type: "image/png" })),
+      );
+
+      // Let canvas-to-clipboard resolve
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(drawImage).toHaveBeenCalled();
+      expect(writeCb).toHaveBeenCalled();
+
+      unmount();
     });
   });
 });

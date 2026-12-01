@@ -51,6 +51,17 @@ if (typeof window !== "undefined") {
   });
 }
 
+// ── ClipboardItem polyfill (jsdom has no built-in) ──────────────────────────
+
+if (typeof window !== "undefined" && !globalThis.ClipboardItem) {
+  class MockClipboardItem {
+    constructor(entries) {
+      Object.assign(this, entries);
+    }
+  }
+  globalThis.ClipboardItem = MockClipboardItem;
+}
+
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => {
   server.resetHandlers();

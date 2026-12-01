@@ -1,9 +1,16 @@
 import { useRef } from "react";
 import "./ImageViewer.css";
+import { useCopyImage } from "../../hooks/useCopyImage";
 import { useImageLoadState } from "../../hooks/useImageLoadState";
 import { useImageSizeObserver } from "../../hooks/useImageSizeObserver";
+import { useToolbarButtons } from "../../hooks/useToolbarButtons";
 import { buildImageUrl } from "../../utils/image-url.mjs";
-import { FullscreenIcon } from "../icons";
+import {
+  CheckIcon,
+  CopyImageIcon,
+  CopyTextIcon,
+  FullscreenIcon,
+} from "../icons";
 
 /**
  * Image Viewer column: the selected image, or the empty state.
@@ -27,6 +34,9 @@ export function ImageViewer({
   const loadState = useImageLoadState();
   const sizeObserver = useImageSizeObserver(imagePath);
   const imageSrc = buildImageUrl(imagePath);
+  const copyImage = useCopyImage(imagePath);
+  const fileName = alt || imagePath;
+  const toolbarButtons = useToolbarButtons(copyImage, fileName);
 
   // ── Dev-only guard for test-only prop (fires once) ────────────────────────
   const warnedRef = useRef(false);
@@ -45,9 +55,6 @@ export function ImageViewer({
     sizeObserver.setTallEnoughOverride(isTallEnough);
   }
 
-  // ── Filename text ───────────────────────────────────────────────────────
-  const fileName = alt || imagePath;
-
   // ── Empty state ─────────────────────────────────────────────────────────
   if (!imagePath) {
     return (
@@ -60,17 +67,46 @@ export function ImageViewer({
   // ── Render ──────────────────────────────────────────────────────────────
   return (
     <div className="image-viewer-placeholder" ref={sizeObserver.containerRef}>
-      {/* Fullscreen trigger — top-right corner */}
-      {onToggleFullscreen && (
+      {/* Toolbar — top-right corner */}
+      <div className="image-viewer-toolbar">
         <button
-          className="image-viewer-fullscreen"
-          onClick={onToggleFullscreen}
-          aria-label="Open in full screen"
-          title="Full screen"
+          className="image-viewer-toolbar-btn"
+          onClick={toolbarButtons.onCopyImage}
+          aria-label="Copy image"
+          title="Copy image"
         >
-          <FullscreenIcon />
+          {toolbarButtons.showCheckCopyImage ? (
+            <CheckIcon />
+          ) : (
+            <CopyImageIcon />
+          )}
         </button>
-      )}
+
+        <button
+          className="image-viewer-toolbar-btn"
+          onClick={toolbarButtons.onCopyFilename}
+          aria-label="Copy filename"
+          title="Copy filename"
+        >
+          {toolbarButtons.showCheckCopyFilename ? (
+            <CheckIcon />
+          ) : (
+            <CopyTextIcon />
+          )}
+        </button>
+
+        {/* Fullscreen trigger */}
+        {onToggleFullscreen && (
+          <button
+            className="image-viewer-toolbar-btn"
+            onClick={onToggleFullscreen}
+            aria-label="Open in full screen"
+            title="Full screen"
+          >
+            <FullscreenIcon />
+          </button>
+        )}
+      </div>
 
       {/* Loading indicator */}
       {!loadState.isLoaded && !loadState.hasError && (
