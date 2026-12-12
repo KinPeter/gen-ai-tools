@@ -1,5 +1,6 @@
 # e2e-42: img2img base with two "inputs" images — the first fills the base
-# LoadImage, a second reference-image chain is appended and the sampler moves onto it.
+# LoadImage, a second LoadImage_2 is added and wired into the encoder's
+# images.image_2 slot.
 - base-workflow: img2img-base
   inputs:
     - first-reference.jpg

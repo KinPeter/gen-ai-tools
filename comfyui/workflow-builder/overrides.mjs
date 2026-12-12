@@ -100,7 +100,7 @@ export function applyOverrides(workflow, item, forceRandomSeed) {
   applyFilenamePrefixOverride(workflow, item);
   applyPositivePromptOverride(workflow, sampler, item);
   applyNegativePromptOverride(workflow, sampler, item);
-  applyInputImageOverrides(workflow, sampler, item);
+  applyInputImageOverrides(workflow, item);
   applyUpscaleOverride(workflow, item);
 
   if (item?.loras != null) {

@@ -24,8 +24,8 @@
     "class_type": "EmptyLatentImage",
     "inputs": {
       "batch_size": 1,
-      "height": 1200,
-      "width": 768
+      "height": 1280,
+      "width": 800
     }
   },
   "LoadImage_1": {
@@ -34,47 +34,15 @@
       "image": "<input_image1>.jpg"
     }
   },
-  "ImageScaleToTotalPixels_1": {
-    "class_type": "ImageScaleToTotalPixels",
+  "TextEncodeQwenImage21": {
+    "class_type": "TextEncodeQwenImage21",
     "inputs": {
-      "image": ["LoadImage_1", 0],
-      "upscale_method": "nearest-exact",
-      "megapixels": 1.5,
-      "resolution_steps": 8
-    }
-  },
-  "VAEEncode_Reference_1": {
-    "class_type": "VAEEncode",
-    "inputs": {
-      "pixels": ["ImageScaleToTotalPixels_1", 0],
-      "vae": ["VAELoader_Base", 0]
-    }
-  },
-  "PositiveCLIP_Base": {
-    "class_type": "CLIPTextEncode",
-    "inputs": {
+      "prompt": "",
+      "negative_prompt": "",
+      "resolution": 0,
       "clip": ["CLIPLoader_Base", 0],
-      "text": ""
-    }
-  },
-  "ConditioningZeroOut_Negative": {
-    "class_type": "ConditioningZeroOut",
-    "inputs": {
-      "conditioning": ["PositiveCLIP_Base", 0]
-    }
-  },
-  "ReferenceLatent_Positive_1": {
-    "class_type": "ReferenceLatent",
-    "inputs": {
-      "conditioning": ["PositiveCLIP_Base", 0],
-      "latent": ["VAEEncode_Reference_1", 0]
-    }
-  },
-  "ReferenceLatent_Negative_1": {
-    "class_type": "ReferenceLatent",
-    "inputs": {
-      "conditioning": ["ConditioningZeroOut_Negative", 0],
-      "latent": ["VAEEncode_Reference_1", 0]
+      "images.image_1": ["LoadImage_1", 0],
+      "vae": ["VAELoader_Base", 0]
     }
   },
   "FluxKVCache_Model": {
@@ -87,13 +55,13 @@
     "class_type": "KSampler",
     "inputs": {
       "model": ["FluxKVCache_Model", 0],
-      "seed": 102842507357673,
+      "seed": 1043506471788877,
       "steps": 4,
       "cfg": 1,
       "sampler_name": "euler",
       "scheduler": "simple",
-      "positive": ["ReferenceLatent_Positive_1", 0],
-      "negative": ["ReferenceLatent_Negative_1", 0],
+      "positive": ["TextEncodeQwenImage21", 0],
+      "negative": ["TextEncodeQwenImage21", 1],
       "latent_image": ["EmptyLatentImage", 0],
       "denoise": 1
     }
@@ -109,7 +77,7 @@
     "class_type": "SaveImage",
     "inputs": {
       "images": ["VAEDecode_1", 0],
-      "filename_prefix": "flux2-img2img"
+      "filename_prefix": "f2k-i2i"
     }
   }
 }
