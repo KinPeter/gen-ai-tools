@@ -9,3 +9,5 @@
     - prompt:
         - the two people from the reference photos posing together
         - photorealistic, natural light
+      negative-prompt:
+        - blurry, low quality

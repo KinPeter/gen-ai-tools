@@ -40,6 +40,49 @@ describe("overrides.mjs", () => {
     };
   }
 
+  // The Qwen img2img graphs carry no CLIPTextEncode nodes: both prompts land
+  // on the TextEncodeQwenImage21 encoder's own inputs, which the sampler
+  // reads on both sides.
+  function makeQwenWorkflow() {
+    return {
+      UNETLoader_Base: { class_type: "UNETLoader", inputs: {} },
+      CLIPLoader_Base: { class_type: "CLIPLoader", inputs: {} },
+      LoadImage_1: { class_type: "LoadImage", inputs: { image: "base.jpg" } },
+      TextEncodeQwenImage21: {
+        class_type: "TextEncodeQwenImage21",
+        inputs: {
+          prompt: "",
+          negative_prompt: "",
+          clip: ["CLIPLoader_Base", 0],
+          "images.image_1": ["LoadImage_1", 0],
+        },
+      },
+      Sampler: {
+        class_type: "KSampler",
+        inputs: {
+          seed: 0,
+          positive: ["TextEncodeQwenImage21", 0],
+          negative: ["TextEncodeQwenImage21", 1],
+        },
+      },
+    };
+  }
+
+  // A graph with no text encoder of either kind: prompts have nowhere to land.
+  function makeEncoderlessWorkflow() {
+    return {
+      OtherEncoder: { class_type: "OtherEncoder", inputs: {} },
+      Sampler: {
+        class_type: "KSampler",
+        inputs: {
+          seed: 0,
+          positive: ["OtherEncoder", 0],
+          negative: ["OtherEncoder", 1],
+        },
+      },
+    };
+  }
+
   it("overrides sampler steps", () => {
     const wf = makeBaseWorkflow();
     applyOverrides(wf, { steps: 50 }, false);
@@ -129,6 +172,64 @@ describe("overrides.mjs", () => {
     const wf = makeBaseWorkflow();
     applyOverrides(wf, { prompt: ["  ", "real", ""] }, false);
     expect(wf.PositiveCLIP_Base.inputs.text).toBe("base prompt, real");
+  });
+
+  it("appends positive prompt to the Qwen encoder's prompt input", () => {
+    const wf = makeQwenWorkflow();
+    applyOverrides(wf, { prompt: ["a red fox", "in autumn light"] }, false);
+    expect(wf.TextEncodeQwenImage21.inputs.prompt).toBe(
+      "a red fox, in autumn light",
+    );
+    // The encoder must not grow a stray `text` input.
+    expect(wf.TextEncodeQwenImage21.inputs.text).toBeUndefined();
+  });
+
+  it("appends negative prompt to the Qwen encoder's negative_prompt input", () => {
+    const wf = makeQwenWorkflow();
+    applyOverrides(wf, { "negative-prompt": ["blurry, low quality"] }, false);
+    expect(wf.TextEncodeQwenImage21.inputs.negative_prompt).toBe(
+      "blurry, low quality",
+    );
+    expect(wf.TextEncodeQwenImage21.inputs.text).toBeUndefined();
+  });
+
+  it("appends Qwen prompts onto a non-empty base prompt", () => {
+    const wf = makeQwenWorkflow();
+    wf.TextEncodeQwenImage21.inputs.prompt = "base scene";
+    wf.TextEncodeQwenImage21.inputs.negative_prompt = "bad base";
+    applyOverrides(
+      wf,
+      { prompt: ["more detail"], "negative-prompt": ["sharper"] },
+      false,
+    );
+    expect(wf.TextEncodeQwenImage21.inputs.prompt).toBe(
+      "base scene, more detail",
+    );
+    expect(wf.TextEncodeQwenImage21.inputs.negative_prompt).toBe(
+      "bad base, sharper",
+    );
+  });
+
+  it("throws when the workflow has neither CLIP nor Qwen encoder nodes", () => {
+    const wf = makeEncoderlessWorkflow();
+    expect(() => applyOverrides(wf, { prompt: ["x"] }, false)).toThrow(
+      '"prompt" requires a CLIPTextEncode node or a TextEncodeQwenImage21 encoder in the base workflow',
+    );
+    expect(() =>
+      applyOverrides(wf, { "negative-prompt": ["y"] }, false),
+    ).toThrow(
+      '"negative-prompt" requires a CLIPTextEncode node or a TextEncodeQwenImage21 encoder in the base workflow',
+    );
+    // The failed override must not have invented a text field anywhere.
+    expect(wf.OtherEncoder.inputs).toEqual({});
+  });
+
+  it("stays silent for a missing or blank-only prompt on an encoderless graph", () => {
+    const wf = makeEncoderlessWorkflow();
+    expect(() =>
+      applyOverrides(wf, { prompt: ["  ", ""], "negative-prompt": [] }, false),
+    ).not.toThrow();
+    expect(wf.OtherEncoder.inputs).toEqual({});
   });
 
   it("applies loras when provided", () => {

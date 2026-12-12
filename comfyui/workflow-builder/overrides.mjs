@@ -3,13 +3,15 @@ import {
   findModelLoader,
   findPositiveClip,
   findNegativeClip,
+  findQwenEncoder,
+  QWEN_PROMPT_FIELDS,
   getRandomSeed,
 } from "./utils.mjs";
 import { applyLoras } from "./loras.mjs";
 import { applyClipSkipOverride } from "./clip.mjs";
 import { applyInputImageOverrides } from "./input-images.mjs";
 import { applyUpscaleOverride } from "./upscale.mjs";
-import { normalizeJoinedPrompt } from "./prompts.mjs";
+import { promptParts, appendPromptToTextField } from "./prompts.mjs";
 
 /**
  * Apply sampler-level overrides: steps, cfg, seed.
@@ -56,36 +58,37 @@ function applyFilenamePrefixOverride(workflow, item) {
 }
 
 /**
- * Append prompt strings to a CLIP node's text, normalizing the final joined
- * string so sentence-style items join with a space instead of a comma.
+ * Append one side's prompt parts to the node carrying its text: a
+ * CLIPTextEncode node's `text` input, or — on graphs without CLIP nodes —
+ * the TextEncodeQwenImage21 encoder's `prompt` / `negative_prompt` input.
+ * Text with nowhere to land is an error, not a silent drop: a workflow that
+ * ignores the user's prompt would generate the wrong image. A missing or
+ * blank-only list stays silent — there is no text to place.
  */
-function appendPromptToClip(clip, items) {
-  const parts = items.map((v) => String(v ?? "").trim()).filter(Boolean);
+function applyPromptOverride(workflow, sampler, item, side) {
+  const yamlKey = side === "positive" ? "prompt" : "negative-prompt";
+  if (item?.[yamlKey] == null) return;
+  const parts = promptParts(item[yamlKey]);
   if (parts.length === 0) return;
 
-  const baseText = String(clip.inputs.text ?? "").trim();
-  const text = baseText ? `${baseText}, ${parts.join(", ")}` : parts.join(", ");
-  clip.inputs.text = normalizeJoinedPrompt(text);
-}
+  const clip =
+    side === "positive"
+      ? findPositiveClip(workflow, sampler)
+      : findNegativeClip(workflow, sampler);
+  if (clip?.inputs?.text !== undefined) {
+    appendPromptToTextField(clip, "text", parts);
+    return;
+  }
 
-/**
- * Append prompt strings to the positive CLIP node's text.
- */
-function applyPositivePromptOverride(workflow, sampler, item) {
-  const positiveClip = findPositiveClip(workflow, sampler);
-  if (!positiveClip || item?.prompt == null) return;
+  const encoder = findQwenEncoder(workflow);
+  if (encoder) {
+    appendPromptToTextField(encoder, QWEN_PROMPT_FIELDS[side], parts);
+    return;
+  }
 
-  appendPromptToClip(positiveClip, item.prompt);
-}
-
-/**
- * Append negative-prompt strings to the negative CLIP node's text.
- */
-function applyNegativePromptOverride(workflow, sampler, item) {
-  const negativeClip = findNegativeClip(workflow, sampler);
-  if (!negativeClip || item?.["negative-prompt"] == null) return;
-
-  appendPromptToClip(negativeClip, item["negative-prompt"]);
+  throw new Error(
+    `"${yamlKey}" requires a CLIPTextEncode node or a TextEncodeQwenImage21 encoder in the base workflow`,
+  );
 }
 
 /**
@@ -98,8 +101,8 @@ export function applyOverrides(workflow, item, forceRandomSeed) {
   applySamplerOverrides(workflow, item, forceRandomSeed);
   applySizeOverrides(workflow, item);
   applyFilenamePrefixOverride(workflow, item);
-  applyPositivePromptOverride(workflow, sampler, item);
-  applyNegativePromptOverride(workflow, sampler, item);
+  applyPromptOverride(workflow, sampler, item, "positive");
+  applyPromptOverride(workflow, sampler, item, "negative");
   applyInputImageOverrides(workflow, item);
   applyUpscaleOverride(workflow, item);
 

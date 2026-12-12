@@ -136,6 +136,28 @@ describe("utils.mjs", () => {
     expect(getFinalLogDataFromWorkflow(wf).model).toBeUndefined();
   });
 
+  // On a Qwen img2img graph the prompts live on the encoder's own inputs, so
+  // the log entry must read them from there instead of a clip node's text.
+  it("getFinalLogDataFromWorkflow reads prompts from the Qwen encoder", () => {
+    const wf = {
+      TextEncodeQwenImage21: {
+        class_type: "TextEncodeQwenImage21",
+        inputs: { prompt: "a scene", negative_prompt: "blurry" },
+      },
+      Sampler: {
+        class_type: "KSampler",
+        inputs: {
+          seed: 3,
+          positive: ["TextEncodeQwenImage21", 0],
+          negative: ["TextEncodeQwenImage21", 1],
+        },
+      },
+    };
+    const log = getFinalLogDataFromWorkflow(wf);
+    expect(log.positivePrompt).toBe("a scene");
+    expect(log.negativePrompt).toBe("blurry");
+  });
+
   it("rewireLoaderRefs moves only index-0 model links on a model-only loader", () => {
     const wf = {
       UNETLoader_Base: { class_type: "UNETLoader", inputs: {} },

@@ -58,7 +58,7 @@ A list of blocks; each block shares its settings across a `prompts` list, and pe
 ```
 
 - `base-workflow`, `prompts` — required. Everything else is optional and falls back to the base workflow's values.
-- `prompt` / `negative-prompt` parts are joined with `, ` and appended to the base CLIP text.
+- `prompt` / `negative-prompt` parts are joined with `, ` and appended to the base CLIP text. A base without `CLIPTextEncode` nodes (the Qwen img2img bases) instead carries them on the `TextEncodeQwenImage21` encoder's `prompt` / `negative_prompt` inputs; a base with neither errors instead of silently dropping the text.
 - `{a, b}` expands to one workflow per option; multiple groups give the cartesian product. A fixed `seed` is dropped when expansion yields more than one variant.
 - `seed`: number (kept only when `tries` is unset or 1), `"random"`, or omitted (= random).
 - `tries`: integer ≥ 1, default 1 — each try is a separate queued job.

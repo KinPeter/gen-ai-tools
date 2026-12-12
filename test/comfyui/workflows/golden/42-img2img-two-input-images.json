@@ -45,8 +45,8 @@
       "TextEncodeQwenImage21": {
         "class_type": "TextEncodeQwenImage21",
         "inputs": {
-          "prompt": "",
-          "negative_prompt": "",
+          "prompt": "the two people from the reference photos posing together, photorealistic, natural light",
+          "negative_prompt": "blurry, low quality",
           "resolution": 0,
           "clip": ["CLIPLoader_Base", 0],
           "images.image_1": ["LoadImage_1", 0],
@@ -96,7 +96,8 @@
       "prompt": [
         "the two people from the reference photos posing together",
         "photorealistic, natural light"
-      ]
+      ],
+      "negative-prompt": ["blurry, low quality"]
     }
   }
 ]

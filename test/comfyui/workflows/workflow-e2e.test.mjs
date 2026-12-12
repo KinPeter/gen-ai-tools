@@ -1035,9 +1035,11 @@ describe("e2e workflow building: YAML input → workflow JSON", () => {
     );
     expect(wf.Sampler.inputs.positive).toEqual(["TextEncodeQwenImage21", 0]);
     expect(wf.Sampler.inputs.negative).toEqual(["TextEncodeQwenImage21", 1]);
-    // This graph has no CLIPTextEncode node, so the prompt is carried but not
-    // applied yet — handling it on the encoder is follow-up work.
-    expect(wf.TextEncodeQwenImage21.inputs.prompt).toBe("");
+    // The graph has no CLIPTextEncode node, so the prompt lands on the
+    // encoder's own prompt input.
+    expect(wf.TextEncodeQwenImage21.inputs.prompt).toBe(
+      "turn the person from the reference photo into a watercolor portrait",
+    );
     expect(wf.Sampler.inputs.seed).not.toBe(1043506471788877);
   });
 
@@ -1058,6 +1060,15 @@ describe("e2e workflow building: YAML input → workflow JSON", () => {
     expect(wf.Sampler.inputs.positive).toEqual(["TextEncodeQwenImage21", 0]);
     expect(wf.Sampler.inputs.negative).toEqual(["TextEncodeQwenImage21", 1]);
     expect(wf.Sampler.inputs.model).toEqual(["FluxKVCache_Model", 0]);
+
+    // Both prompts land on the encoder's own inputs — the graph has no
+    // CLIPTextEncode node — joined the same way the CLIP graphs join them.
+    expect(wf.TextEncodeQwenImage21.inputs.prompt).toBe(
+      "the two people from the reference photos posing together, photorealistic, natural light",
+    );
+    expect(wf.TextEncodeQwenImage21.inputs.negative_prompt).toBe(
+      "blurry, low quality",
+    );
   });
 
   test("43 img2img-three-input-images: adds LoadImage_2 and LoadImage_3 with their slots", async () => {

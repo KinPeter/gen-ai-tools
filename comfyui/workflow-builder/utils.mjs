@@ -28,6 +28,20 @@ export function findNegativeClip(workflow, sampler) {
   return undefined;
 }
 
+// Qwen img2img graphs carry no CLIPTextEncode node: a single
+// TextEncodeQwenImage21 encoder holds both prompts in its own `prompt` /
+// `negative_prompt` inputs, and the KSampler reads its two conditioning
+// outputs on either side.
+const QWEN_ENCODER_CLASS = "TextEncodeQwenImage21";
+export const QWEN_PROMPT_FIELDS = {
+  positive: "prompt",
+  negative: "negative_prompt",
+};
+
+export function findQwenEncoder(workflow) {
+  return findNode(workflow, QWEN_ENCODER_CLASS);
+}
+
 export function getRandomSeed() {
   return Math.floor(Math.random() * Number.MAX_SAFE_INTEGER);
 }
@@ -136,9 +150,16 @@ export function getModelName(workflow) {
 
 export function getFinalLogDataFromWorkflow(workflow) {
   const sampler = findNode(workflow, "KSampler") ?? workflow.Sampler;
+  const qwenEncoder = findQwenEncoder(workflow);
   return {
-    positivePrompt: findPositiveClip(workflow, sampler)?.inputs?.text,
-    negativePrompt: findNegativeClip(workflow, sampler)?.inputs?.text,
+    // A CLIP graph carries the prompts on the clip nodes' `text`; the Qwen
+    // graph carries them on the encoder's own inputs.
+    positivePrompt:
+      findPositiveClip(workflow, sampler)?.inputs?.text ??
+      qwenEncoder?.inputs?.[QWEN_PROMPT_FIELDS.positive],
+    negativePrompt:
+      findNegativeClip(workflow, sampler)?.inputs?.text ??
+      qwenEncoder?.inputs?.[QWEN_PROMPT_FIELDS.negative],
     seed: sampler?.inputs?.seed,
     steps: sampler?.inputs?.steps,
     cfg: sampler?.inputs?.cfg,

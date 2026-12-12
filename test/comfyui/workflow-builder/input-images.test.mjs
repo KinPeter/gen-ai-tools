@@ -431,8 +431,8 @@ describe("input-images.mjs", () => {
     const keys = Object.keys(workflow);
     expect(keys.indexOf("LoadImage_2")).toBe(keys.indexOf("LoadImage_1") + 1);
 
-    // This graph has no CLIPTextEncode node, so the prompt override is a no-op
-    // for now — handling it on the encoder's prompt input is follow-up work.
-    expect(workflow.TextEncodeQwenImage21.inputs.prompt).toBe("");
+    // The graph has no CLIPTextEncode node, so the prompt lands on the
+    // encoder's own prompt input.
+    expect(workflow.TextEncodeQwenImage21.inputs.prompt).toBe("photorealistic");
   });
 });

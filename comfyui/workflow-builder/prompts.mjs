@@ -102,3 +102,20 @@ export function expandBraceVariants(effective) {
 export function normalizeJoinedPrompt(text) {
   return text.replace(/([.!?])\s*,\s+/g, "$1 ");
 }
+
+/**
+ * The non-blank parts of a prompt list, in YAML order.
+ */
+export function promptParts(items) {
+  return items.map((v) => String(v ?? "").trim()).filter(Boolean);
+}
+
+/**
+ * Append prompt parts to a node's text field, normalizing the final joined
+ * string so sentence-style items join with a space instead of a comma.
+ */
+export function appendPromptToTextField(node, field, parts) {
+  const baseText = String(node.inputs[field] ?? "").trim();
+  const text = baseText ? `${baseText}, ${parts.join(", ")}` : parts.join(", ");
+  node.inputs[field] = normalizeJoinedPrompt(text);
+}
