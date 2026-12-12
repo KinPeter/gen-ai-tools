@@ -92,7 +92,7 @@ never returned to the client. 405s carry an `Allow` header.
 ### Static routes
 
 - `static/index.mjs` — `createStaticRoutes(options)` returns
-  `[assets(), status(statusOptions), myImageUploads(), cyImageUploads()]`.
+  `[assets(), status(statusOptions), myImageUploads(), cyImageUploads(), comfyHelp()]`.
 - `static/assets/index.mjs` — `/assets/*` from `ai-gateway/assets/`. 404 on the
   bare mount (`/assets`, `/assets/`), traversal → 403, missing file → 404, other
   read failure → 500. Content type from the single `getContentType` map in
@@ -143,6 +143,15 @@ failed`, joined with `·`). A selection made mid-upload is held and applied
   requests without enabling any reuse; every function inside it is 33 lines or
   fewer. Route modules read their HTML from disk per request; 500 on read
   failure.
+- `static/comfyhelp/index.mjs` — the ComfyUI Help page at `/comfyhelp` (query
+  string ignored, trailing slashes normalized, any sub-path serves the same
+  page). Owns its route module and a single self-contained `index.html`
+  (inline CSS, no JavaScript, no env var): diffusion-model info — base model /
+  text encoder / VAE filenames, recommended sampling settings, external doc
+  links — plus a curated image-sizes reference, rendered as native `<details>`
+  accordions, all closed by default, subsections nested under the main
+  sections. Same per-request-read pattern as the image uploads pages: HTML is
+  read from disk per request; 500 on read failure.
 
 ### Shared utils
 

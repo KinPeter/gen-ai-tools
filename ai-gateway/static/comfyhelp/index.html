@@ -1,0 +1,886 @@
+<!doctype html>
+<!--
+  ComfyUI Help — single self-contained static page (no build step, one request).
+  Accordions are native <details>/<summary>: all closed by default, subsections
+  nested inside the main sections. No JavaScript.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ComfyUI Help</title>
+    <link rel="icon" href="/assets/favicon.ico" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0e14;
+        --card: #141824;
+        --card-2: #10141d;
+        --border: #232a3a;
+        --text: #e8eaf0;
+        --muted: #98a0b3;
+        --accent: #8b7cff;
+        --accent-2: #4cc3ff;
+        --code-bg: #0d1017;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--text);
+        font:
+          15px/1.6 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background:
+          radial-gradient(
+            1100px 560px at 85% -10%,
+            rgba(139, 124, 255, 0.16),
+            transparent 60%
+          ),
+          radial-gradient(
+            900px 480px at -10% 15%,
+            rgba(76, 195, 255, 0.1),
+            transparent 55%
+          ),
+          var(--bg);
+        background-attachment: fixed;
+      }
+      .page {
+        width: min(92vw, 900px);
+        margin: 0 auto;
+        padding: 48px 0 64px;
+      }
+      .hero {
+        margin-bottom: 32px;
+      }
+      .hero h1 {
+        margin: 0 0 6px;
+        font-size: 2.1rem;
+        letter-spacing: 0.01em;
+        background: linear-gradient(90deg, var(--accent), var(--accent-2));
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .hero .subtitle {
+        margin: 0;
+        color: var(--muted);
+      }
+
+      /* ---- accordions (native details/summary, all closed by default) ---- */
+      details {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: var(--card);
+      }
+      details + details {
+        margin-top: 14px;
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 16px 20px;
+        cursor: pointer;
+        list-style: none;
+        user-select: none;
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::after {
+        content: "";
+        flex: none;
+        width: 8px;
+        height: 8px;
+        margin-left: auto;
+        border-right: 2px solid var(--muted);
+        border-bottom: 2px solid var(--muted);
+        transform: rotate(-45deg);
+        transition: transform 0.2s ease;
+      }
+      details[open] > summary::after {
+        transform: rotate(45deg);
+      }
+      details[open] > summary {
+        border-bottom: 1px solid var(--border);
+      }
+      .section-title {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 650;
+      }
+      .section-desc {
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      /* nested model accordions */
+      .section-body {
+        padding: 18px 20px 22px;
+      }
+      .intro {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      .model {
+        background: var(--card-2);
+      }
+      .model summary {
+        padding: 13px 18px;
+      }
+      .model-name {
+        font-weight: 600;
+      }
+      .model-tag {
+        color: var(--muted);
+        font-size: 0.82rem;
+      }
+      .model-body {
+        padding: 4px 18px 18px;
+      }
+      .model-body h3 {
+        margin: 18px 0 8px;
+        font-size: 0.78rem;
+        font-weight: 650;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+
+      /* file tables */
+      table.files {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      table.files th {
+        text-align: left;
+        vertical-align: top;
+        padding: 7px 14px 7px 0;
+        color: var(--muted);
+        font-weight: 550;
+        white-space: nowrap;
+        width: 1%;
+      }
+      table.files td {
+        padding: 7px 0;
+        vertical-align: top;
+      }
+      code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.85em;
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 2px 7px;
+        word-break: break-all;
+      }
+      .note {
+        display: block;
+        margin-top: 3px;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      /* sampling parameter tiles */
+      .params {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .params li {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 8px 12px;
+      }
+      .param-name {
+        display: block;
+        font-size: 0.68rem;
+        font-weight: 650;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--muted);
+      }
+      .param-value {
+        font-size: 0.92rem;
+      }
+      .tip {
+        margin: 14px 0 0;
+        padding: 10px 14px;
+        border-left: 3px solid var(--accent);
+        border-radius: 0 8px 8px 0;
+        background: rgba(139, 124, 255, 0.08);
+        font-size: 0.9rem;
+      }
+
+      /* external links */
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 14px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .links a {
+        display: inline-block;
+        padding: 5px 12px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        color: var(--accent-2);
+        font-size: 0.84rem;
+        text-decoration: none;
+        background: var(--code-bg);
+      }
+      .links a:hover {
+        border-color: var(--accent-2);
+      }
+
+      /* image sizes section */
+      blockquote {
+        margin: 0 0 16px;
+        padding: 10px 16px;
+        border-left: 3px solid var(--accent-2);
+        border-radius: 0 8px 8px 0;
+        background: rgba(76, 195, 255, 0.07);
+        color: var(--muted);
+      }
+      table.sizes {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      table.sizes th,
+      table.sizes td {
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        text-align: center;
+      }
+      table.sizes th {
+        background: var(--code-bg);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+      table.sizes td.target {
+        font-weight: 650;
+        white-space: nowrap;
+      }
+      .size {
+        display: block;
+        font-weight: 600;
+      }
+      .size-meta {
+        display: block;
+        margin-top: 2px;
+        color: var(--muted);
+        font-size: 0.76rem;
+      }
+      .sizes-notes {
+        margin: 16px 0 0;
+        padding-left: 20px;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .sizes-notes li + li {
+        margin-top: 6px;
+      }
+      .sizes-notes strong {
+        color: var(--text);
+      }
+
+      footer {
+        margin-top: 28px;
+        color: var(--muted);
+        font-size: 0.8rem;
+        text-align: center;
+      }
+      @media (max-width: 560px) {
+        .section-desc,
+        .model-tag {
+          display: none;
+        }
+        table.files th {
+          white-space: normal;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="hero">
+        <h1>ComfyUI Help</h1>
+        <p class="subtitle">
+          Image generation with ComfyUI — model information, settings &amp; tips
+        </p>
+      </header>
+
+      <main>
+        <!-- ================= Main section 1: Diffusion models ================= -->
+        <details class="section">
+          <summary>
+            <h2 class="section-title">Diffusion models</h2>
+            <span class="section-desc"
+              >base model families — files &amp; recommended settings</span
+            >
+          </summary>
+          <div class="section-body">
+            <p class="intro">
+              Practical information about the base models used for image
+              generation. Text encoder formats are matched to the base model's
+              quantization (FP8 ↔ FP8, int8 ↔ int8).
+            </p>
+
+            <!-- Flux 2 Klein 9B -->
+            <details class="model">
+              <summary>
+                <span class="model-name">Flux 2 Klein 9B</span>
+                <span class="model-tag">fastest FLUX-family model</span>
+              </summary>
+              <div class="model-body">
+                <h3>Model files</h3>
+                <table class="files">
+                  <tr>
+                    <th scope="row">Base model (UNet)</th>
+                    <td><code>flux-2-klein-9b-kv-fp8.safetensors</code></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Text encoder</th>
+                    <td>
+                      <code>qwen_3_8b_fp8mixed.safetensors</code>
+                      <span class="note"
+                        >Qwen3 8B FP8 mixed · CLIPLoader type:
+                        <code>flux2</code></span
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">VAE</th>
+                    <td><code>flux2-vae.safetensors</code></td>
+                  </tr>
+                </table>
+                <h3>Recommended settings</h3>
+                <ul class="params">
+                  <li>
+                    <span class="param-name">Steps</span
+                    ><span class="param-value">4 – 6</span>
+                  </li>
+                  <li>
+                    <span class="param-name">CFG</span
+                    ><span class="param-value">1 – 1.5</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Sampler</span
+                    ><span class="param-value">Euler / Euler A</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Scheduler</span
+                    ><span class="param-value">Beta or Normal</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Image size</span
+                    ><span class="param-value">768 × 1200</span>
+                  </li>
+                </ul>
+                <ul class="links">
+                  <li>
+                    <a
+                      href="https://docs.comfy.org/tutorials/flux/flux-2-klein"
+                      target="_blank"
+                      rel="noopener"
+                      >ComfyUI docs ↗</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      href="https://huggingface.co/black-forest-labs/FLUX.2-klein-9b-kv-fp8/tree/main"
+                      target="_blank"
+                      rel="noopener"
+                      >Base model (Hugging Face) ↗</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      href="https://huggingface.co/Comfy-Org/Flux-2-Klein-9B/tree/main/split_files/text_encoders"
+                      target="_blank"
+                      rel="noopener"
+                      >Text encoders (Comfy-Org) ↗</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      href="https://huggingface.co/Comfy-Org/Flux-2-Dev/tree/main/split_files/vae"
+                      target="_blank"
+                      rel="noopener"
+                      >VAE (Comfy-Org) ↗</a
+                    >
+                  </li>
+                </ul>
+              </div>
+            </details>
+
+            <!-- Krea 2 Turbo -->
+            <details class="model">
+              <summary>
+                <span class="model-name">Krea 2 Turbo</span>
+                <span class="model-tag">fast turbo variant of Krea 2</span>
+              </summary>
+              <div class="model-body">
+                <h3>Model files</h3>
+                <table class="files">
+                  <tr>
+                    <th scope="row">Base model (UNet)</th>
+                    <td><code>krea2_turbo_fp8_scaled.safetensors</code></td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Text encoder</th>
+                    <td>
+                      <code>qwen3vl_4b_fp8_scaled.safetensors</code>
+                      <span class="note"
+                        >Qwen3-VL 4B FP8 scaled · CLIPLoader type:
+                        <code>krea2</code></span
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">VAE</th>
+                    <td><code>qwen_image_vae.safetensors</code></td>
+                  </tr>
+                </table>
+                <h3>Recommended settings</h3>
+                <ul class="params">
+                  <li>
+                    <span class="param-name">Steps</span
+                    ><span class="param-value">8 – 12</span>
+                  </li>
+                  <li>
+                    <span class="param-name">CFG</span
+                    ><span class="param-value">1 – 1.5</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Sampler</span
+                    ><span class="param-value">ER SDE</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Scheduler</span
+                    ><span class="param-value">Simple or Beta</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Image size</span
+                    ><span class="param-value">1024 × 1536</span>
+                  </li>
+                </ul>
+                <ul class="links">
+                  <li>
+                    <a
+                      href="https://docs.comfy.org/tutorials/image/krea/krea-2"
+                      target="_blank"
+                      rel="noopener"
+                      >ComfyUI docs ↗</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      href="https://huggingface.co/Comfy-Org/Krea-2/tree/main/diffusion_models"
+                      target="_blank"
+                      rel="noopener"
+                      >Base model (Comfy-Org) ↗</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      href="https://huggingface.co/Comfy-Org/Qwen3-VL/tree/main/text_encoders"
+                      target="_blank"
+                      rel="noopener"
+                      >Text encoder (Comfy-Org) ↗</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      href="https://huggingface.co/Comfy-Org/Qwen-Image/tree/main/split_files/vae"
+                      target="_blank"
+                      rel="noopener"
+                      >VAE (Comfy-Org) ↗</a
+                    >
+                  </li>
+                </ul>
+              </div>
+            </details>
+
+            <!-- OpenMOSS (Moss Image) SFT -->
+            <details class="model">
+              <summary>
+                <span class="model-name">OpenMOSS (Moss Image) SFT</span>
+                <span class="model-tag">MOSS Image SFT base model</span>
+              </summary>
+              <div class="model-body">
+                <h3>Model files</h3>
+                <table class="files">
+                  <tr>
+                    <th scope="row">Base model (UNet)</th>
+                    <td>
+                      <code>moss_image_sft_int8_convrot.safetensors</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Text encoder</th>
+                    <td>
+                      <code>qwen3.5_9b_int8_convrot.safetensors</code>
+                      <span class="note"
+                        >Qwen3.5 9B int8 · CLIPLoader type:
+                        <code>moss_image</code></span
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">VAE</th>
+                    <td>
+                      <code>flux2-vae_small.safetensors</code>
+                      <span class="note"
+                        >Flux 2 Small VAE — the Flux 2 VAE also works</span
+                      >
+                    </td>
+                  </tr>
+                </table>
+                <h3>Recommended settings</h3>
+                <ul class="params">
+                  <li>
+                    <span class="param-name">Steps</span
+                    ><span class="param-value">25 (up to 50)</span>
+                  </li>
+                  <li>
+                    <span class="param-name">CFG</span
+                    ><span class="param-value">3 (try 2.5 – 6)</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Sampler</span
+                    ><span class="param-value">ER-SDE or Euler</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Scheduler</span
+                    ><span class="param-value">Simple</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Shift</span
+                    ><span class="param-value">5</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Image size</span
+                    ><span class="param-value"
+                      >multiples of 16, up to 2048 × 2048</span
+                    >
+                  </li>
+                </ul>
+                <ul class="links">
+                  <li>
+                    <a
+                      href="https://docs.comfy.org/tutorials/image/moss-image/moss-image"
+                      target="_blank"
+                      rel="noopener"
+                      >ComfyUI docs ↗</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      href="https://huggingface.co/Comfy-Org/MOSS-Image"
+                      target="_blank"
+                      rel="noopener"
+                      >Base model, text encoders &amp; VAE (Comfy-Org) ↗</a
+                    >
+                  </li>
+                </ul>
+              </div>
+            </details>
+
+            <!-- Qwen 2.1 -->
+            <details class="model">
+              <summary>
+                <span class="model-name">Qwen 2.1</span>
+                <span class="model-tag">Qwen Image 2.1 base model</span>
+              </summary>
+              <div class="model-body">
+                <h3>Model files</h3>
+                <table class="files">
+                  <tr>
+                    <th scope="row">Base model (UNet)</th>
+                    <td>
+                      <code>qwen_image_2.1_int8_convrot.safetensors</code>
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">Text encoder</th>
+                    <td>
+                      <code>qwen3vl_8b_int8_convrot.safetensors</code>
+                      <span class="note"
+                        >Qwen3-VL 8B int8 · CLIPLoader type:
+                        <code>qwen_image</code></span
+                      >
+                    </td>
+                  </tr>
+                  <tr>
+                    <th scope="row">VAE</th>
+                    <td><code>qwen_image_2.1_vae_bf16.safetensors</code></td>
+                  </tr>
+                </table>
+                <h3>Recommended settings</h3>
+                <ul class="params">
+                  <li>
+                    <span class="param-name">Steps</span
+                    ><span class="param-value">25+</span>
+                  </li>
+                  <li>
+                    <span class="param-name">CFG</span
+                    ><span class="param-value">1</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Sampler</span
+                    ><span class="param-value">Euler</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Scheduler</span
+                    ><span class="param-value">Simple</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Image size</span
+                    ><span class="param-value">up to 2048 × 2048</span>
+                  </li>
+                </ul>
+                <p class="tip">
+                  Keep CFG at 1 — go higher only when you actually use a
+                  negative prompt.
+                </p>
+                <ul class="links">
+                  <li>
+                    <a
+                      href="https://docs.comfy.org/tutorials/image/qwen/qwen-image-2-1"
+                      target="_blank"
+                      rel="noopener"
+                      >ComfyUI docs ↗</a
+                    >
+                  </li>
+                  <li>
+                    <a
+                      href="https://huggingface.co/Comfy-Org/Qwen-Image-2.1"
+                      target="_blank"
+                      rel="noopener"
+                      >Base model, text encoder &amp; VAE (Comfy-Org) ↗</a
+                    >
+                  </li>
+                </ul>
+              </div>
+            </details>
+
+            <!-- SDXL (Juggernaut XL) -->
+            <details class="model">
+              <summary>
+                <span class="model-name">SDXL (Juggernaut XL)</span>
+                <span class="model-tag"
+                  >checkpoint — encoder &amp; VAE baked in</span
+                >
+              </summary>
+              <div class="model-body">
+                <h3>Model files</h3>
+                <table class="files">
+                  <tr>
+                    <th scope="row">Checkpoint</th>
+                    <td>
+                      <code>juggernautXL_ragnarok.safetensors</code>
+                      <span class="note"
+                        >Text encoder and VAE are baked into the checkpoint — no
+                        separate files needed</span
+                      >
+                    </td>
+                  </tr>
+                </table>
+                <h3>Recommended settings</h3>
+                <ul class="params">
+                  <li>
+                    <span class="param-name">Steps</span
+                    ><span class="param-value">30 – 40</span>
+                  </li>
+                  <li>
+                    <span class="param-name">CFG</span
+                    ><span class="param-value">3 – 6</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Sampler</span
+                    ><span class="param-value">DPM++ 2M SDE</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Scheduler</span
+                    ><span class="param-value">Karras</span>
+                  </li>
+                  <li>
+                    <span class="param-name">Image size</span
+                    ><span class="param-value">832 × 1216</span>
+                  </li>
+                </ul>
+                <p class="tip">
+                  Lower CFG values usually produce more realistic images.
+                </p>
+                <ul class="links">
+                  <li>
+                    <a
+                      href="https://civitai.red/models/133005/juggernaut-xl?modelVersionId=1759168"
+                      target="_blank"
+                      rel="noopener"
+                      >Juggernaut XL on CivitAI ↗</a
+                    >
+                  </li>
+                </ul>
+              </div>
+            </details>
+          </div>
+        </details>
+
+        <!-- ================= Main section 2: Image sizes ================= -->
+        <details class="section">
+          <summary>
+            <h2 class="section-title">Image sizes</h2>
+            <span class="section-desc"
+              >curated resolutions for latent-friendly aspect ratios</span
+            >
+          </summary>
+          <div class="section-body">
+            <blockquote>
+              A curated set of image resolutions for the three common aspect
+              ratios, filtered to sizes that are clean multiples for
+              latent/patch math. Every size below has
+              <strong>both</strong> dimensions divisible by at least 16 (÷64 is
+              preferred).
+            </blockquote>
+
+            <h3>Selection criteria</h3>
+            <ul class="sizes-notes">
+              <li>
+                <strong>Ratios:</strong> 4:3, 16:10 and 16:9 are all covered.
+              </li>
+              <li>
+                <strong>Divisibility:</strong> only sizes where
+                <em>both</em> width and height divide cleanly by ≥ 16. The ÷N
+                column shows the largest power of two (64 / 32 / 16) that
+                <strong>both</strong>
+                sides divide by — ÷64 is the target, ÷32 is fine, ÷16 is the
+                floor.
+              </li>
+              <li>
+                <strong>One option per target size</strong> for each ratio, at
+                roughly: ~1 MP · ~1.5 MP · ~2 MP · and the 2048 px long-edge
+                options.
+              </li>
+            </ul>
+
+            <h3>Recommended sizes</h3>
+            <table class="sizes">
+              <tr>
+                <th scope="col">Target</th>
+                <th scope="col">4:3</th>
+                <th scope="col">16:10</th>
+                <th scope="col">16:9</th>
+              </tr>
+              <tr>
+                <td class="target">~1 MP</td>
+                <td>
+                  <span class="size">1152 × 864</span
+                  ><span class="size-meta">1.00 MP · ÷32</span>
+                </td>
+                <td>
+                  <span class="size">1280 × 800</span
+                  ><span class="size-meta">1.02 MP · ÷32</span>
+                </td>
+                <td>
+                  <span class="size">1280 × 720</span
+                  ><span class="size-meta">0.92 MP · ÷16</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="target">~1.5 MP</td>
+                <td>
+                  <span class="size">1408 × 1056</span
+                  ><span class="size-meta">1.49 MP · ÷32</span>
+                </td>
+                <td>
+                  <span class="size">1536 × 960</span
+                  ><span class="size-meta">1.47 MP · ÷64</span>
+                </td>
+                <td>
+                  <span class="size">1536 × 864</span
+                  ><span class="size-meta">1.33 MP · ÷32</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="target">~2 MP</td>
+                <td>
+                  <span class="size">1536 × 1152</span
+                  ><span class="size-meta">1.77 MP · ÷64</span>
+                </td>
+                <td>
+                  <span class="size">1792 × 1120</span
+                  ><span class="size-meta">2.01 MP · ÷32</span>
+                </td>
+                <td>
+                  <span class="size">1792 × 1008</span
+                  ><span class="size-meta">1.81 MP · ÷16</span>
+                </td>
+              </tr>
+              <tr>
+                <td class="target">2048 long side</td>
+                <td>
+                  <span class="size">2048 × 1536</span
+                  ><span class="size-meta">3.15 MP · ÷64</span>
+                </td>
+                <td>
+                  <span class="size">2048 × 1280</span
+                  ><span class="size-meta">2.62 MP · ÷64</span>
+                </td>
+                <td>
+                  <span class="size">2048 × 1152</span
+                  ><span class="size-meta">2.36 MP · ÷64</span>
+                </td>
+              </tr>
+            </table>
+
+            <h3>Notes</h3>
+            <ul class="sizes-notes">
+              <li>
+                <strong>MP</strong> = megapixels (<code
+                  >width × height / 1,000,000</code
+                >); it is the usual driver of generation time and VRAM.
+              </li>
+              <li>
+                <strong>÷N</strong> = the largest factor of 64 that both
+                dimensions share. ComfyUI's VAE downsamples by 8 and many
+                patch/attention paths prefer multiples of 16 or 64, so sizes
+                that hit ÷64 (or at least ÷32) avoid rounding and edge
+                artifacts.
+              </li>
+              <li>
+                The 2048-long-side row is the high-quality / upscale-target
+                tier; the three tiers above it are the fast iteration sizes.
+              </li>
+              <li>
+                The <strong>~2 MP</strong> row is the practical ceiling for a
+                single pass on SDXL-class models (~2× the native ~1 MP pixel
+                count); beyond it, hi-res fix / upscaling beats one larger
+                image.
+              </li>
+            </ul>
+          </div>
+        </details>
+      </main>
+
+      <footer>Served by ai-gateway · /comfyhelp</footer>
+    </div>
+  </body>
+</html>
