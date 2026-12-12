@@ -10,9 +10,9 @@ build step, no JavaScript and no env var.
 
 ## Where the information comes from
 
-**PRIMARY — the `gen-ai-assets` sibling repo**
-(`/Users/peter/code/gen-ai-assets/comfyui/`). Check here first for every
-section of the page:
+**PRIMARY — the `gen-ai-assets` sibling repo**: the `gen-ai-assets` sibling
+checkout of this repo.
+Check here first for every section of the page:
 
 | Source                   | Page section                                 |
 | ------------------------ | -------------------------------------------- |
@@ -24,10 +24,14 @@ section of the page:
 | `docs/image-sizes.md`    | Image sizes                                  |
 | `docs/upscalers.md`      | Upscalers                                    |
 
-Each `*-models.md` note carries the base model / text encoder / VAE filenames
-and the recommended sampling settings (steps, CFG, sampler, scheduler, image
-size) for its family; the page mirrors them verbatim, including the Hugging
-Face / CivitAI links the notes list.
+Each `*-models.md` note carries the base model filename and the recommended
+sampling settings (steps, CFG, sampler, scheduler, image size) for its family.
+The page is derived from these notes — same base model files, settings and
+base-model links — but it is not a verbatim mirror: it lists only the
+original/base model per family (deliberately dropping the notes' variant
+CivitAI links), and it adds details resolved from official sources — exact
+text-encoder/VAE filenames, CLIPLoader types and ComfyUI-docs links. Do not
+"correct" the page toward the notes without checking with the user.
 
 The base workflow JSONs under `workflows/` are the graph-level reference for
 the same families — use them when updating sampling params or node settings:
@@ -60,15 +64,20 @@ Follow these when editing `index.html`:
   `<h2 class="section-title">`; each model/upscaler family nests a
   `<details class="model">` inside the section body.
 - **Heading order:** one `<h1>` page title, `<h2>` per main section, `<h3>`
-  for subsections inside a section (`Model files`, `Recommended settings`).
-- **Tables:** row-label tables (Model files) use `<th scope="row">`; column
-  tables (Image sizes, Upscalers) start with a `<th scope="col">` header row.
-  File names always go inside `<code>`.
+  for subsections inside a section (`Model files`, `Recommended settings`, or
+  section-specific headings such as Image sizes' `Selection criteria` /
+  `Recommended sizes` / `Notes`).
+- **Tables:** diffusion-model blocks use a row-label `Model files` table with
+  `<th scope="row">`; column tables (Image sizes, Upscalers) start with a
+  `<th scope="col">` header row. File names always go inside `<code>`.
 - **External links** always carry `target="_blank" rel="noopener"` and a
   trailing `↗`, grouped in a `<ul class="links">` list under the model body.
-- **Adding a model/upscaler:** copy an existing `<details class="model">`
+- **Adding a diffusion model:** copy an existing `<details class="model">`
   block, keep the `model-name` / `model-tag` summary spans and the
   `Model files` → `Recommended settings` → links order.
+- **Adding an upscaler:** copy an existing upscaler block instead — a single
+  `Model files` column table (Model / Architecture / Best use case / Key
+  strength–caveat), with no settings section and no links list.
 
 ## Route behaviour
 

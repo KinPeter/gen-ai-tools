@@ -153,7 +153,8 @@ failed`, joined with `·`). A selection made mid-upload is held and applied
   rendered as native `<details>` accordions, all closed by default,
   subsections nested under the main sections. Same per-request-read pattern
   as the image uploads pages: HTML is read from disk per request; 500 on read
-  failure.
+  failure. Data provenance (gen-ai-assets docs/workflows + official-docs
+  fallback) and page-editing conventions: see `static/comfyhelp/AGENTS.md`.
 
 ### Shared utils
 
