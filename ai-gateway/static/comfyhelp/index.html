@@ -300,6 +300,27 @@
         color: var(--text);
       }
 
+      /* upscaler model tables */
+      table.upscalers {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.92rem;
+      }
+      table.upscalers th,
+      table.upscalers td {
+        padding: 9px 12px;
+        border: 1px solid var(--border);
+        text-align: left;
+        vertical-align: top;
+      }
+      table.upscalers th {
+        background: var(--code-bg);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+      }
+
       footer {
         margin-top: 28px;
         color: var(--muted);
@@ -876,6 +897,117 @@
                 image.
               </li>
             </ul>
+          </div>
+        </details>
+
+        <!-- ================= Main section 3: Upscalers ================= -->
+        <details class="section">
+          <summary>
+            <h2 class="section-title">Upscalers</h2>
+            <span class="section-desc"
+              >upscale model files — architecture, best use &amp; caveats</span
+            >
+          </summary>
+          <div class="section-body">
+            <p class="intro">
+              Upscaler models for ComfyUI, grouped by upscale factor —
+              architecture, best use case and key strength / caveat for each
+              file.
+            </p>
+
+            <!-- 2x Upscalers -->
+            <details class="model">
+              <summary>
+                <span class="model-name">2x Upscalers</span>
+                <span class="model-tag">ESRGAN · OmniSR · Swin2SR</span>
+              </summary>
+              <div class="model-body">
+                <h3>Model files</h3>
+                <table class="upscalers">
+                  <tr>
+                    <th scope="col">Model</th>
+                    <th scope="col">Architecture</th>
+                    <th scope="col">Best use case</th>
+                    <th scope="col">Key strength / caveat</th>
+                  </tr>
+                  <tr>
+                    <td>
+                      <code>2xNomosUni_esrgan_multijpg.safetensors</code>
+                    </td>
+                    <td>ESRGAN</td>
+                    <td>
+                      General-purpose &amp; compressed JPEGs, Best for realistic
+                      images
+                    </td>
+                    <td>Strips JPEG artifacts; heavier and slower than SPAN</td>
+                  </tr>
+                  <tr>
+                    <td><code>OmniSR_X2_DIV2K.safetensors</code></td>
+                    <td>OmniSR</td>
+                    <td>
+                      Clean, uncompressed images (lightweight), Good for
+                      realistic images
+                    </td>
+                    <td>
+                      Very fast (~3.3 MB); does not remove compression or noise
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>swin2sr_thalis_x2_25000.safetensors</code></td>
+                    <td>Swin2SR</td>
+                    <td>
+                      AI-generated art &amp; multi-pass upscaling, Best for
+                      anime, 3d, videogames
+                    </td>
+                    <td>
+                      Clean corners and edges; transformer-based (slower on
+                      VRAM)
+                    </td>
+                  </tr>
+                </table>
+              </div>
+            </details>
+
+            <!-- 4x Upscalers -->
+            <details class="model">
+              <summary>
+                <span class="model-name">4x Upscalers</span>
+                <span class="model-tag">SPAN · ESRGAN</span>
+              </summary>
+              <div class="model-body">
+                <h3>Model files</h3>
+                <table class="upscalers">
+                  <tr>
+                    <th scope="col">Model</th>
+                    <th scope="col">Architecture</th>
+                    <th scope="col">Best use case</th>
+                    <th scope="col">Key strength / caveat</th>
+                  </tr>
+                  <tr>
+                    <td><code>4x-ClearRealityV1.safetensors</code></td>
+                    <td>SPAN</td>
+                    <td>Clean realistic photos, faces, hair, and nature</td>
+                    <td>
+                      Very fast and natural; struggles with heavy grain or bokeh
+                    </td>
+                  </tr>
+                  <tr>
+                    <td><code>4x-ClearRealityV1_Soft.safetensors</code></td>
+                    <td>SPAN</td>
+                    <td>3D renders, CGI, and video game screenshots</td>
+                    <td>Softer look; less accurate on real-world photos</td>
+                  </tr>
+                  <tr>
+                    <td><code>4x-UltraSharp.safetensors</code></td>
+                    <td>ESRGAN</td>
+                    <td>Versatile all-rounder (art, anime, photos)</td>
+                    <td>
+                      Crisp edges; can occasionally over-sharpen or add noise
+                    </td>
+                  </tr>
+                </table>
+              </div>
+            </details>
           </div>
         </details>
       </main>

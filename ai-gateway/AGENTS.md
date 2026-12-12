@@ -148,10 +148,12 @@ failed`, joined with `·`). A selection made mid-upload is held and applied
   page). Owns its route module and a single self-contained `index.html`
   (inline CSS, no JavaScript, no env var): diffusion-model info — base model /
   text encoder / VAE filenames, recommended sampling settings, external doc
-  links — plus a curated image-sizes reference, rendered as native `<details>`
-  accordions, all closed by default, subsections nested under the main
-  sections. Same per-request-read pattern as the image uploads pages: HTML is
-  read from disk per request; 500 on read failure.
+  links — plus a curated image-sizes reference and an upscaler-models
+  reference (2x/4x files with architecture, best use case and caveats),
+  rendered as native `<details>` accordions, all closed by default,
+  subsections nested under the main sections. Same per-request-read pattern
+  as the image uploads pages: HTML is read from disk per request; 500 on read
+  failure.
 
 ### Shared utils
 
