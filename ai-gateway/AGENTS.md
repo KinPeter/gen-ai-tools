@@ -76,7 +76,7 @@ the same wrapper shape, and add it to `api/index.mjs`. Only the `prefix`,
   (`Allow: POST`); 400 for a malformed multipart body, missing file part or
   invalid filename; 413 for an oversized file/body; 503 when unconfigured, or the
   folder is missing/unavailable/not a directory.
-- **image** — `GET <prefix>/image?filename=<name>`. Serves one image from the configured folder as a preview. The filename must be a plain basename with a `.jpg`/`.jpeg`/`.png` extension — anything else (missing, path-like, other extension) is 400; 404 when the file is missing or is a directory; 200 answers the image bytes (`image/jpeg` or `image/png` via the shared `getContentType` map, no charset); 405 for any other method (`Allow: GET`); 503 when unconfigured or the folder is unavailable.
+- **image** — `GET <prefix>/image?filename=<name>`. Serves one image from the configured folder as a preview. The filename must be a plain basename with a `.jpg`/`.jpeg`/`.png`/`.webp` extension — anything else (missing, path-like, other extension) is 400; 404 when the file is missing or is a directory; 200 answers the image bytes (`image/jpeg`, `image/png` or `image/webp` via the shared `getContentType` map, no charset); 405 for any other method (`Allow: GET`); 503 when unconfigured or the folder is unavailable.
 - **delete** — `POST <prefix>/delete`. Deletes the files named in the JSON body
   (`{ "files": [...] }`) in the configured folder. Only plain basenames
   (`isPlainBasename`); names that are invalid, out-of-folder, or fail to delete

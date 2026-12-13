@@ -6,7 +6,7 @@ import { sendError } from "../../../utils/http.mjs";
 import { createTestUrl } from "./test-url.mjs";
 
 const GET_METHOD = "GET";
-const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png"]);
+const IMAGE_EXTENSIONS = new Set([".jpg", ".jpeg", ".png", ".webp"]);
 const UNAVAILABLE_ERROR = "Image uploads folder is unavailable";
 
 /**
@@ -44,11 +44,11 @@ async function readFolderRoot(ctx) {
 /**
  * GET <prefix>/image?filename=<name>
  * Serves one image from the configured folder as a preview. The filename must
- * be a plain basename with a .jpg/.jpeg/.png extension; anything else is
- * rejected with 400. 200 answers the image bytes (image/jpeg or image/png);
- * 404 when the file is missing or unreadable-as-a-file; 405 for any other
- * method (Allow: GET); 503 when the folder is missing, unavailable or not
- * configured.
+ * be a plain basename with a .jpg/.jpeg/.png/.webp extension; anything else is
+ * rejected with 400. 200 answers the image bytes (image/jpeg, image/png or
+ * image/webp); 404 when the file is missing or unreadable-as-a-file; 405 for
+ * any other method (Allow: GET); 503 when the folder is missing, unavailable
+ * or not configured.
  *
  * @param {{ prefix: string, envVar: string, label: string }} ctx
  */
