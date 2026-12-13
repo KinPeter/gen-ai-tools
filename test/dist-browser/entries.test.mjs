@@ -5,8 +5,13 @@ import {
   isParentEntry,
   joinFolderPath,
   parentEntry,
+  sameEntries,
   sortEntries,
 } from "../../dist-browser/src/utils/entries.mjs";
+
+// --- Fixtures ---
+
+const image = (name) => ({ name, type: "file", ext: name.split(".").pop() });
 
 describe("joinFolderPath", () => {
   it("joins a child onto a folder path", () => {
@@ -91,5 +96,60 @@ describe("sortEntries", () => {
     sortEntries(entries);
 
     expect(entries.map((entry) => entry.name)).toEqual(["zzz.png", "apple"]);
+  });
+});
+
+describe("sameEntries", () => {
+  it("recognises two listings holding the same entries", () => {
+    const a = [{ name: "x", type: "folder", ext: "" }, image("y.png")];
+    const b = [{ name: "x", type: "folder", ext: "" }, image("y.png")];
+
+    expect(sameEntries(a, b)).toBe(true);
+    expect(sameEntries([], [])).toBe(true);
+  });
+
+  it("rejects listings in a different order", () => {
+    expect(
+      sameEntries(
+        [image("a.png"), image("b.png")],
+        [image("b.png"), image("a.png")],
+      ),
+    ).toBe(false);
+  });
+
+  it("rejects listings of a different length", () => {
+    expect(
+      sameEntries([image("a.png")], [image("a.png"), image("b.png")]),
+    ).toBe(false);
+    expect(sameEntries([], [image("a.png")])).toBe(false);
+  });
+
+  it("rejects entries whose type or ext differ", () => {
+    expect(
+      sameEntries(
+        [{ name: "a", type: "file", ext: "png" }],
+        [{ name: "a", type: "folder" }],
+      ),
+    ).toBe(false);
+    expect(
+      sameEntries(
+        [{ name: "a.png", type: "file", ext: "png" }],
+        [{ name: "a.png", type: "file", ext: "jpg" }],
+      ),
+    ).toBe(false);
+  });
+
+  it("treats a missing ext as null", () => {
+    expect(
+      sameEntries(
+        [{ name: "a", type: "folder" }],
+        [{ name: "a", type: "folder", ext: null }],
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects non-array input", () => {
+    expect(sameEntries(undefined, [])).toBe(false);
+    expect(sameEntries([], undefined)).toBe(false);
   });
 });

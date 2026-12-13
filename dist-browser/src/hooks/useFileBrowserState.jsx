@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { entryImagePath } from "../utils/entries";
 import { isImageFile } from "../utils/is-image";
 import { useDirectoryListing } from "./useDirectoryListing";
@@ -14,33 +14,67 @@ export function useFileBrowserState(currentPath, navigateTo) {
   const [selectedEntry, setSelectedEntry] = useState(null);
   const [selectedImagePath, setSelectedImagePath] = useState(null);
 
-  // A fresh listing starts on the first row. The viewer is emptied when the
-  // listing we got is for a different folder than the one we asked for.
-  const onListingLoaded = useCallback(
-    (listingPath) => {
-      setSelectedIndex(0);
-      if (listingPath !== currentPath) {
-        setSelectedEntry(null);
-        setSelectedImagePath(null);
-      }
+  // Mirror of the current selection for the listing-load callback: reading
+  // the selection state directly would give `onListingLoaded` a new identity
+  // on every selection and re-run the fetch effect with it.
+  const selectionRef = useRef({ name: null, index: 0 });
+
+  // Single place that keeps selectedIndex, selectedEntry and selectedImagePath
+  // in sync. selectedEntry is only ever an image, so the highlighted list row,
+  // the viewer and the log column always agree. The ref mirror is updated
+  // here, so it never drifts from the state.
+  const applySelection = useCallback(
+    (entry, index) => {
+      const safeIndex = Math.max(0, index);
+      setSelectedIndex(safeIndex);
+      setSelectedEntry(isImageFile(entry) ? entry : null);
+      setSelectedImagePath(entryImagePath(currentPath, entry));
+      selectionRef.current = { name: entry?.name ?? null, index: safeIndex };
     },
     [currentPath],
+  );
+
+  // Keep the selection coherent when a fresh listing arrives:
+  //
+  // - a listing for a different folder than the one asked for, or any
+  //   non-silent load (initial, folder navigation, trash), starts over on the
+  //   first row with an empty viewer;
+  // - a silent load (live poll or refresh) keeps the selected entry and
+  //   re-points the selection at its current index — a new file may have
+  //   sorted above it;
+  // - when the selected entry vanished (e.g. trashed while polling), the
+  //   clamp mirrors the trash flow: the row that now sits at its index is
+  //   selected instead.
+  const onListingLoaded = useCallback(
+    (freshEntries, listingPath, { silent = false } = {}) => {
+      if (!silent || listingPath !== currentPath) {
+        applySelection(null, 0);
+        return;
+      }
+
+      const { name, index } = selectionRef.current;
+      if (name === null) {
+        applySelection(null, 0);
+        return;
+      }
+
+      const newIndex = freshEntries.findIndex((entry) => entry.name === name);
+      if (newIndex >= 0) {
+        applySelection(freshEntries[newIndex], newIndex);
+        return;
+      }
+
+      const clampedIndex = Math.max(
+        0,
+        Math.min(index, freshEntries.length - 1),
+      );
+      applySelection(freshEntries[clampedIndex] ?? null, clampedIndex);
+    },
+    [currentPath, applySelection],
   );
 
   const { entries, loading, error, setError, refresh, fetchDirectory } =
     useDirectoryListing(currentPath, navigateTo, onListingLoaded);
-
-  // Single place that keeps selectedIndex, selectedEntry and selectedImagePath
-  // in sync. selectedEntry is only ever an image, so the highlighted list row,
-  // the viewer and the log column always agree.
-  const applySelection = useCallback(
-    (entry, index) => {
-      setSelectedIndex(Math.max(0, index));
-      setSelectedEntry(isImageFile(entry) ? entry : null);
-      setSelectedImagePath(entryImagePath(currentPath, entry));
-    },
-    [currentPath],
-  );
 
   const selectEntry = useCallback(
     (entry) => {

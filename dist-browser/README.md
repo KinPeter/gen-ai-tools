@@ -33,7 +33,8 @@ Three columns, resizable (widths remembered between visits):
   and token-colored.
 
 Top bar: current folder in the title, refresh (re-reads the folder and re-looks
-up the log), dark/light toggle.
+up the log), live-refresh toggle (polls the open folder every 5 seconds and
+updates the list in place, keeping the selection), dark/light toggle.
 
 Remembers the last folder you viewed and your theme choice (defaults to the
 system preference) in localStorage.

@@ -22,16 +22,16 @@ renders without the shared palette. View the styled UI through `npm run tools-hu
 
 ## Layout
 
-| Path              | Purpose                                                                                                                                                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `index.html`      | Shell; favicons and manifest come from the tools-hub `/assets` route.                                                                                                                                                  |
-| `vite.config.mjs` | Root, build output, dev proxy.                                                                                                                                                                                         |
-| `src/main.jsx`    | Mounts `App` in StrictMode.                                                                                                                                                                                            |
-| `src/App.jsx`     | `Layout` wrapped in `ThemeProvider`.                                                                                                                                                                                   |
-| `src/context/`    | `ThemeContext.jsx` — dark/light theme (system preference, explicit override).                                                                                                                                          |
-| `src/components/` | `Layout` (three columns + wiring), `Column`, `ResizeHandle`, `TopBar` (refresh, title, theme), `FileBrowser` + `FileBrowserEntry` + `FileBrowserIcons`, `ImageViewer`, `LogViewer`. Each component has its own `.css`. |
-| `src/hooks/`      | Listing, selection, trash, keyboard, hover, focus restore, scroll, image load/size, log lookup, column resizing, folder path.                                                                                          |
-| `src/utils/`      | Pure helpers: entry sorting/paths, image-extension check, URL builders, folder normalization + persistence, title, JSON colorization, resize constraints.                                                              |
+| Path              | Purpose                                                                                                                                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `index.html`      | Shell; favicons and manifest come from the tools-hub `/assets` route.                                                                                                                                                                |
+| `vite.config.mjs` | Root, build output, dev proxy.                                                                                                                                                                                                       |
+| `src/main.jsx`    | Mounts `App` in StrictMode.                                                                                                                                                                                                          |
+| `src/App.jsx`     | `Layout` wrapped in `ThemeProvider`.                                                                                                                                                                                                 |
+| `src/context/`    | `ThemeContext.jsx` — dark/light theme (system preference, explicit override).                                                                                                                                                        |
+| `src/components/` | `Layout` (three columns + wiring), `Column`, `ResizeHandle`, `TopBar` (refresh, live refresh, title, theme), `FileBrowser` + `FileBrowserEntry` + `FileBrowserIcons`, `ImageViewer`, `LogViewer`. Each component has its own `.css`. |
+| `src/hooks/`      | Listing, selection, trash, live refresh polling, keyboard, hover, focus restore, scroll, image load/size, log lookup, column resizing, folder path.                                                                                  |
+| `src/utils/`      | Pure helpers: entry sorting/paths, image-extension check, URL builders, folder normalization + persistence, title, JSON colorization, resize constraints.                                                                            |
 
 Convention: components render, hooks hold state and do I/O, utils are pure and
 unit-testable. `Layout` is the only place the pieces are wired together.
@@ -71,13 +71,24 @@ used by both the API handlers and the UI.
 - After a trash, the listing is refreshed and the row now at the deleted index
   becomes selected, so viewer and log follow the list. `/api/dist-browser/trash`
   returns 200 even for failed paths, so the body's `ok` flag is checked.
+- The TopBar live-refresh toggle (`useLiveRefresh`) polls the open folder's
+  listing every 5 seconds while it is on, plus once immediately when the
+  toggle turns on. Polling is silent — no loading banner, no keyboard block —
+  and an unchanged listing never re-renders. When the listing did change, the
+  selection survives it by name: the selected row is re-pointed at its new
+  index (a new file may sort above it), and an entry that vanished is replaced
+  by the row now sitting at its old index, like the trash flow. The image and
+  log viewers hang off the selected image path, so they never reload during a
+  poll. The Refresh button uses the same silent re-fetch and additionally
+  bumps the log lookup nonce.
 - The selected row is scrolled into view; the hover highlight is dropped whenever
   the listing changes.
-- A listing is re-created (folder navigation, delete, refresh), so a row that had
-  focus is removed from the DOM and keyboard focus falls back to `<body>`. When
-  the keyboard was inside the list before the change, the list is re-focused with
-  `preventScroll` so keyboard navigation keeps working without jumping the
-  viewport. Focus deliberately moved to another control is left alone.
+- A listing is re-created (folder navigation, delete, or a refresh that found
+  a change), so a row that had focus is removed from the DOM and keyboard focus
+  falls back to `<body>`. When the keyboard was inside the list before the
+  change, the list is re-focused with `preventScroll` so keyboard navigation
+  keeps working without jumping the viewport. Focus deliberately moved to
+  another control is left alone.
 - Column widths are clamped by `MIN_WIDTHS` in `utils/resize-utils.mjs`.
 - The filename is labelled below the image, or overlaid when the image fills the
   column (`useImageSizeObserver`, ResizeObserver). `ImageViewer` accepts a

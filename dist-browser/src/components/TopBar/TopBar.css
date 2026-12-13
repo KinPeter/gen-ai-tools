@@ -52,3 +52,11 @@
   height: 18px;
   color: inherit;
 }
+
+/* The live-refresh toggle while it is on: filled with the accent so the
+   on-state is visible without hovering. */
+.topbar-button--active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}

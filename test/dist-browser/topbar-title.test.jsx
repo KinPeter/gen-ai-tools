@@ -76,17 +76,21 @@ describe("TopBar title", () => {
     expect(titleElement.textContent).toBe("Dist Browser · subfolder/");
   });
 
-  it("renders refresh in the leading group and the theme toggle in the actions group", () => {
+  it("renders refresh and live refresh in the leading group and the theme toggle in the actions group", () => {
     const { container } = renderTopBar({ currentPath: "archive" });
     const buttons = container.querySelectorAll(".topbar-button");
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
 
     // The refresh button sits at the left corner of the header, immediately
-    // before the title, while the theme toggle stays at the right corner.
+    // before the title, the live-refresh toggle beside it, while the theme
+    // toggle stays at the right corner.
     const leading = container.querySelector(".topbar-leading");
     const actions = container.querySelector(".topbar-actions");
     const refresh = container.querySelector(
       '.topbar-button[aria-label="Refresh"]',
+    );
+    const live = container.querySelector(
+      '.topbar-button[aria-label="Live refresh"]',
     );
     const theme = container.querySelector(
       '.topbar-button[aria-label*="Switch to"]',
@@ -95,8 +99,11 @@ describe("TopBar title", () => {
     expect(leading).toBeTruthy();
     expect(actions).toBeTruthy();
     expect(leading.firstElementChild).toBe(refresh);
+    expect(live).toBeTruthy();
+    expect(leading.contains(live)).toBe(true);
     expect(leading.querySelector(".topbar-title")).toBeTruthy();
     expect(actions.querySelector(".topbar-button")).toBe(theme);
     expect(actions.contains(refresh)).toBe(false);
+    expect(actions.contains(live)).toBe(false);
   });
 });

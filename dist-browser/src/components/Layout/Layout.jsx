@@ -4,6 +4,7 @@ import { useFileBrowserState } from "../../hooks/useFileBrowserState";
 import { useFolderPath } from "../../hooks/useFolderPath";
 import { useImageLog } from "../../hooks/useImageLog";
 import { useFullscreenViewer } from "../../hooks/useFullscreenViewer";
+import { useLiveRefresh } from "../../hooks/useLiveRefresh";
 import { TopBar } from "../TopBar/TopBar";
 import { Column } from "../Column/Column";
 import { ResizeHandle } from "../ResizeHandle/ResizeHandle";
@@ -42,9 +43,19 @@ export function Layout() {
     setRefreshKey((key) => key + 1);
   }, [browser]);
 
+  // Live refresh: while the toggle is on, the open folder is polled silently
+  // every few seconds. The same silent refresh the toggle uses is the manual
+  // refresh, so both keep the selection.
+  const { liveRefresh, toggleLiveRefresh } = useLiveRefresh(browser.refresh);
+
   return (
     <div className="app-layout">
-      <TopBar onRefresh={handleRefresh} currentPath={currentPath} />
+      <TopBar
+        onRefresh={handleRefresh}
+        currentPath={currentPath}
+        liveRefresh={liveRefresh}
+        onToggleLiveRefresh={toggleLiveRefresh}
+      />
       <div className="columns-container">
         <Column
           label="File Browser"

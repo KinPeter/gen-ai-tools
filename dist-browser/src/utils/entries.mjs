@@ -59,6 +59,28 @@ export function parentEntry(currentPath) {
 }
 
 /**
+ * Do two listings hold exactly the same entries, in the same order? The live
+ * poll uses this to skip an unchanged refresh: re-creating an identical list
+ * would drop the hover highlight and re-run every effect keyed on `entries`.
+ *
+ * @param {Array<object>} a - First listing.
+ * @param {Array<object>} b - Second listing.
+ * @returns {boolean} True when both hold the same entries in the same order.
+ */
+export function sameEntries(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return false;
+  if (a.length !== b.length) return false;
+  return a.every((entry, index) => {
+    const other = b[index];
+    return (
+      entry.name === other.name &&
+      entry.type === other.type &&
+      (entry.ext ?? null) === (other.ext ?? null)
+    );
+  });
+}
+
+/**
  * Sort a directory listing: folders first (alphabetical, case-insensitive),
  * then files. Returns a new array so the caller's listing is never reordered.
  * @param {Array<object>|undefined} entries - Raw listing from the server.
