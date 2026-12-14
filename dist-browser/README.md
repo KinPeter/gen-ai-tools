@@ -28,7 +28,11 @@ Three columns, resizable (widths remembered between visits):
   the first row, and Delete or `d` moves the selected file to `dist/.trash/`.
 - **Image Viewer** — the selected image, with a loading spinner, an error state
   with Retry, and the filename shown below the image or as an overlay when the
-  image fills the column.
+  image fills the column. Its toolbar copies the image or the filename to the
+  clipboard (with a checkmark confirmation) and opens a full-screen viewer:
+  full-monitor fullscreen with a halo background, prev/next navigation through
+  the folder's images via arrow keys or overlay buttons, Escape or a click to
+  exit.
 - **Log Viewer** — the generation log entry for the selected image, pretty-printed
   and token-colored.
 

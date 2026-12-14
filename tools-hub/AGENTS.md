@@ -3,7 +3,7 @@
 ## Purpose
 
 A plain Node.js HTTP server for serving the local browser UIs and JSON API
-routes. It is the local counterpart to the planned `ai-gateway/` stack.
+routes. It is the local counterpart to `ai-gateway/`.
 
 ## Architecture
 

@@ -27,7 +27,7 @@ Filename helpers: `logging/utils.mjs` exports `stripExtension(filename)` (remove
 
 ## Document shape
 
-Flat — every field at the top level: `filename`, `base-workflow`, `output-folder`, `filename-prefix`, `inputs`, `loras`, `lora-strengths`, `clip-skip`, `tries`, `size`, `model`, `prompt`, `negative-prompt`, `steps`, `cfg`, `sampler`, `scheduler`, `seed`, `generatedIn` (formatted `m:ss`), `comfyJobId`. The fields named after YAML keys come from the input item as written, so `inputs` — the reference-image names an img2img run used — appears only on entries whose input file had it, and is not a `search-logs` filter key.
+Flat — every field at the top level: `filename`, `base-workflow`, `output-folder`, `filename-prefix`, `inputs`, `loras`, `lora-strengths`, `clip-skip`, `tries`, `size`, `model`, `prompt`, `negative-prompt`, `steps`, `cfg`, `sampler`, `scheduler`, `seed`, `generatedIn` (formatted `m:ss`), `comfyJobId`. The fields named after YAML keys come from the input item as written — for `input-variations` blocks, from the expanded per-variation item — so `inputs` (the reference-image names an img2img run used) appears on entries whose input file carried `inputs` and on entries built from an `input-variations` block, each carrying one variation's list; the `input-variations` key itself is never logged. `inputs` is not a `search-logs` filter key.
 
 ## Consumers
 

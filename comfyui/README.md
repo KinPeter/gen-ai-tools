@@ -55,6 +55,18 @@ A list of blocks; each block shares its settings across a `prompts` list, and pe
   prompts:
     - prompt:
         - the two people from Figure 1 and Figure 2 posing together
+
+- base-workflow: img2img-workflow # same base, one workflow set per image configuration
+  input-variations: # one {inputs: [...]} list per entry; never combined with `inputs`
+    - inputs:
+        - person.jpg
+        - dog1.jpg
+    - inputs:
+        - person.jpg
+        - dog2.jpg
+  prompts:
+    - prompt:
+        - the person from Figure 1 holding the plush dog from Figure 2
 ```
 
 - `base-workflow`, `prompts` — required. Everything else is optional and falls back to the base workflow's values.
@@ -66,6 +78,7 @@ A list of blocks; each block shares its settings across a `prompts` list, and pe
 - `clip-skip`: overrides `stop_at_clip_layer`, creating a `CLIPSetLastLayer` node if the base has none; needs a `CheckpointLoaderSimple`, so it errors on a `UNETLoader` base.
 - `save-originals`: block-level boolean (validated on the block); never reaches the ComfyUI endpoint — only keeps the PNG originals in the output folder after conversion, and only when `COMFY_KEEP_ORIGINALS` is false. `true` keeps them, `false` or absent changes nothing; `COMFY_KEEP_ORIGINALS=true` still wins.
 - `inputs`: the reference images of an img2img base, applied in YAML order. The first name replaces the filename on the base's single `LoadImage` node; each extra name adds a `LoadImage_N` node and wires it into the next `images.image_N` slot of the image-encoder node the base `LoadImage` feeds (`TextEncodeQwenImage21` in the shipped bases) — the encoder keeps conditioning the `KSampler` on both sides, so no sampler link moves. Names are bare file names with an extension: no folder, no URL, and the image must already sit in the ComfyUI server's `input/` folder — the batch never uploads it and `COMFY_ASSETS_PATH` is never searched. Needs a base carrying exactly one `LoadImage` node feeding an `images.image_N` slot; a base without one, or with two, errors (`comfyui/workflows/example-img2img-workflow.json` shows such a base). A per-prompt `inputs` replaces the block's list, but only the block's is validated, so keep the list on the block.
+- `input-variations`: block-level list of `{inputs: [...]}` entries — one image configuration per entry. Each variation runs the block's full `prompts` × brace variants × `tries` with that entry's list as its own `inputs` (the key itself is dropped from the generated jobs), and variations are the outer loop: all of variation 1's jobs queue before variation 2's. A block carries `inputs` **or** `input-variations`, never both, and each entry's list follows the same rules as `inputs`. A per-prompt `input-variations` is merged over the block's but never validated — keep it on the block.
 - `upscaler`: optional block-level model filename (`4x-upscaler.safetensors`) used as the `model_name` of an `UpscaleModelLoader` node. When present, inserts an `UpscaleModelLoader` + `ImageUpscaleWithModel` pair between the base workflow's `VAEDecode` and `SaveImage` — the upscale node reads the VAEDecode's image output and SaveImage reads the upscale node's output. Needs a base carrying a `VAEDecode` and a `SaveImage` node (all shipped bases do); inserting it requires both and fails with the node names otherwise. Validated on the block only (non-empty string), never re-validated per prompt, so keep it on the block.
 
 Full details: `input-guidelines.md` in the asset base (`<COMFY_ASSETS_PATH>/docs/`, not in this repo) and [example input](./inputs/input.example.yaml). Base workflow JSONs live under `<COMFY_ASSETS_PATH>/workflows/`.

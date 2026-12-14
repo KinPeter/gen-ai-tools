@@ -41,7 +41,7 @@ npm install
 | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `comfyui/`       | ComfyUI inference — workflow building, job execution, output handling, log writing.                                                                                  |
 | `runpod/`        | RunPod GPU pod lifecycle — create, wait, stop, terminate.                                                                                                            |
-| `logging/`       | MongoDB logging (new primary), DynamoDB (legacy), local scripts, browser UI build.                                                                                   |
+| `logging/`       | MongoDB logging, local scripts, browser UI build.                                                                                                                    |
 | `tools-hub/`     | Local Node HTTP server for static UIs and API routes                                                                                                                 |
 | `ai-gateway/`    | LAN-facing HTTP server (status page, static assets, image-upload API mounts).                                                                                        |
 | `dist-browser/`  | Vite + React browser UI for serving `dist/` outputs.                                                                                                                 |

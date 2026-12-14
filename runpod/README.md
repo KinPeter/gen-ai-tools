@@ -1,4 +1,4 @@
-# RunPod tools (addition)
+# RunPod tools
 
 Standalone helpers for GPU pods; the batch script only consumes the pod's ComfyUI URL from the shared state file. Needs `RUNPOD_API_KEY`.
 
