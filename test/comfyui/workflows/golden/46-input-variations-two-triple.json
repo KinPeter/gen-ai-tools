@@ -1,0 +1,216 @@
+[
+  {
+    "workflow": {
+      "UNETLoader_Base": {
+        "class_type": "UNETLoader",
+        "inputs": {
+          "unet_name": "<base_flux_model>.safetensors",
+          "weight_dtype": "default"
+        }
+      },
+      "CLIPLoader_Base": {
+        "class_type": "CLIPLoader",
+        "inputs": {
+          "clip_name": "<text_encoder>.safetensors",
+          "type": "flux2",
+          "device": "default"
+        }
+      },
+      "VAELoader_Base": {
+        "class_type": "VAELoader",
+        "inputs": {
+          "vae_name": "<flux_vae>.safetensors"
+        }
+      },
+      "EmptyLatentImage": {
+        "class_type": "EmptyLatentImage",
+        "inputs": {
+          "batch_size": 1,
+          "height": 1280,
+          "width": 800
+        }
+      },
+      "LoadImage_1": {
+        "class_type": "LoadImage",
+        "inputs": {
+          "image": "person.jpg"
+        }
+      },
+      "LoadImage_2": {
+        "class_type": "LoadImage",
+        "inputs": {
+          "image": "dog.jpg"
+        }
+      },
+      "LoadImage_3": {
+        "class_type": "LoadImage",
+        "inputs": {
+          "image": "city.jpg"
+        }
+      },
+      "TextEncodeQwenImage21": {
+        "class_type": "TextEncodeQwenImage21",
+        "inputs": {
+          "prompt": "the person from image one holding a plush version of the dog from image two, the background is the scenery from image three",
+          "negative_prompt": "",
+          "resolution": 0,
+          "clip": ["CLIPLoader_Base", 0],
+          "images.image_1": ["LoadImage_1", 0],
+          "vae": ["VAELoader_Base", 0],
+          "images.image_2": ["LoadImage_2", 0],
+          "images.image_3": ["LoadImage_3", 0]
+        }
+      },
+      "FluxKVCache_Model": {
+        "class_type": "FluxKVCache",
+        "inputs": {
+          "model": ["UNETLoader_Base", 0]
+        }
+      },
+      "Sampler": {
+        "class_type": "KSampler",
+        "inputs": {
+          "model": ["FluxKVCache_Model", 0],
+          "seed": 1000000001,
+          "steps": 4,
+          "cfg": 1,
+          "sampler_name": "euler",
+          "scheduler": "simple",
+          "positive": ["TextEncodeQwenImage21", 0],
+          "negative": ["TextEncodeQwenImage21", 1],
+          "latent_image": ["EmptyLatentImage", 0],
+          "denoise": 1
+        }
+      },
+      "VAEDecode_1": {
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": ["Sampler", 0],
+          "vae": ["VAELoader_Base", 0]
+        }
+      },
+      "SaveImage": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "images": ["VAEDecode_1", 0],
+          "filename_prefix": "f2k-i2i"
+        }
+      }
+    },
+    "input": {
+      "base-workflow": "img2img-base",
+      "inputs": ["person.jpg", "dog.jpg", "city.jpg"],
+      "prompt": [
+        "the person from image one holding a plush version of the dog from image two",
+        "the background is the scenery from image three"
+      ]
+    }
+  },
+  {
+    "workflow": {
+      "UNETLoader_Base": {
+        "class_type": "UNETLoader",
+        "inputs": {
+          "unet_name": "<base_flux_model>.safetensors",
+          "weight_dtype": "default"
+        }
+      },
+      "CLIPLoader_Base": {
+        "class_type": "CLIPLoader",
+        "inputs": {
+          "clip_name": "<text_encoder>.safetensors",
+          "type": "flux2",
+          "device": "default"
+        }
+      },
+      "VAELoader_Base": {
+        "class_type": "VAELoader",
+        "inputs": {
+          "vae_name": "<flux_vae>.safetensors"
+        }
+      },
+      "EmptyLatentImage": {
+        "class_type": "EmptyLatentImage",
+        "inputs": {
+          "batch_size": 1,
+          "height": 1280,
+          "width": 800
+        }
+      },
+      "LoadImage_1": {
+        "class_type": "LoadImage",
+        "inputs": {
+          "image": "person.jpg"
+        }
+      },
+      "LoadImage_2": {
+        "class_type": "LoadImage",
+        "inputs": {
+          "image": "dog.jpg"
+        }
+      },
+      "LoadImage_3": {
+        "class_type": "LoadImage",
+        "inputs": {
+          "image": "park.jpg"
+        }
+      },
+      "TextEncodeQwenImage21": {
+        "class_type": "TextEncodeQwenImage21",
+        "inputs": {
+          "prompt": "the person from image one holding a plush version of the dog from image two, the background is the scenery from image three",
+          "negative_prompt": "",
+          "resolution": 0,
+          "clip": ["CLIPLoader_Base", 0],
+          "images.image_1": ["LoadImage_1", 0],
+          "vae": ["VAELoader_Base", 0],
+          "images.image_2": ["LoadImage_2", 0],
+          "images.image_3": ["LoadImage_3", 0]
+        }
+      },
+      "FluxKVCache_Model": {
+        "class_type": "FluxKVCache",
+        "inputs": {
+          "model": ["UNETLoader_Base", 0]
+        }
+      },
+      "Sampler": {
+        "class_type": "KSampler",
+        "inputs": {
+          "model": ["FluxKVCache_Model", 0],
+          "seed": 1000000002,
+          "steps": 4,
+          "cfg": 1,
+          "sampler_name": "euler",
+          "scheduler": "simple",
+          "positive": ["TextEncodeQwenImage21", 0],
+          "negative": ["TextEncodeQwenImage21", 1],
+          "latent_image": ["EmptyLatentImage", 0],
+          "denoise": 1
+        }
+      },
+      "VAEDecode_1": {
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": ["Sampler", 0],
+          "vae": ["VAELoader_Base", 0]
+        }
+      },
+      "SaveImage": {
+        "class_type": "SaveImage",
+        "inputs": {
+          "images": ["VAEDecode_1", 0],
+          "filename_prefix": "f2k-i2i"
+        }
+      }
+    },
+    "input": {
+      "base-workflow": "img2img-base",
+      "inputs": ["person.jpg", "dog.jpg", "park.jpg"],
+      "prompt": [
+        "the person from image one holding a plush version of the dog from image two",
+        "the background is the scenery from image three"
+      ]
+    }
+  }
+]

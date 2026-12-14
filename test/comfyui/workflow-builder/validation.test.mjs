@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { validateJobData } from "../../../comfyui/workflow-builder/validation.mjs";
 import {
-  validateJobData,
   validateString,
   validateNumber,
   validatePromptArray,
@@ -8,10 +8,13 @@ import {
   validateLoras,
   validateSeed,
   validateTries,
+} from "../../../comfyui/workflow-builder/field-validators.mjs";
+import {
   validateInputImages,
+  validateInputVariations,
   validateSaveOriginals,
   validateUpscaler,
-} from "../../../comfyui/workflow-builder/validation.mjs";
+} from "../../../comfyui/workflow-builder/block-validators.mjs";
 
 describe("validation.mjs", () => {
   describe("validateJobData", () => {
@@ -741,16 +744,15 @@ describe("validation.mjs", () => {
         "filename-prefix": "c",
         prompts: [{ prompt: ["x"] }],
       };
-      // validateJobData and validateInputImages share validation.mjs, so no
-      // spy can watch the call: the caller uses the local binding rather than
-      // validation.validateInputImages (a vi.spyOn on the module namespace
-      // records zero calls here, and vi.mockSelf is absent from this Vitest
-      // build). The message text is the observable proof, and it comes from
-      // the function itself instead of being hard-coded. The second block is
-      // also invalid for clip-skip, so reporting the inputs error first shows
-      // the inputs check ran during that block's validation, at
-      // comfyui/workflow-builder/validation.mjs:95, while the first block
-      // without an inputs key is accepted.
+      // validateJobData calls validateInputImages through a local import
+      // binding (block-validators.mjs), so no spy can watch the call: a
+      // vi.spyOn on the module namespace records zero calls here, and
+      // vi.mockSelf is absent from this Vitest build. The message text is
+      // the observable proof, and it comes from the function itself instead
+      // of being hard-coded. The second block is also invalid for clip-skip,
+      // so reporting the inputs error first shows the inputs check ran during
+      // that block's validation, while the first block without an inputs key
+      // is accepted.
       function messageOf(run) {
         try {
           run();
@@ -777,6 +779,177 @@ describe("validation.mjs", () => {
           ]),
         ),
       ).toBe(inputsError);
+    });
+  });
+
+  // block-validators.mjs tests live in this file, next to the validateJobData
+  // tests that wire them up (the convention this suite set before the
+  // validators were extracted into their own modules).
+  describe("validateInputVariations", () => {
+    it("allows a block without an input-variations key", () => {
+      expect(validateInputVariations({})).toBeUndefined();
+      expect(
+        validateInputVariations({ "input-variations": null }),
+      ).toBeUndefined();
+    });
+
+    it("allows a null or undefined block", () => {
+      // The key read uses optional chaining, so a missing block is tolerated
+      // the same way inputVariationLists tolerates one.
+      expect(validateInputVariations(null)).toBeUndefined();
+      expect(validateInputVariations(undefined)).toBeUndefined();
+    });
+
+    it("rejects a block carrying both inputs and input-variations", () => {
+      expect(() =>
+        validateInputVariations({
+          inputs: ["a.jpg"],
+          "input-variations": [{ inputs: ["b.jpg"] }],
+        }),
+      ).toThrow('"input-variations" and "inputs" are mutually exclusive');
+    });
+
+    it("treats a null inputs key as absent next to input-variations", () => {
+      // "inputs" with no value in the YAML is not an error, so it does not
+      // make the two keys collide.
+      expect(
+        validateInputVariations({
+          inputs: null,
+          "input-variations": [{ inputs: ["a.jpg"] }],
+        }),
+      ).toBeUndefined();
+    });
+
+    it("rejects a key whose value is not a list", () => {
+      for (const value of ["a.jpg", 2, { inputs: ["a.jpg"] }]) {
+        expect(() =>
+          validateInputVariations({ "input-variations": value }),
+        ).toThrow(
+          '"input-variations" must be a list of {inputs: [...]} objects',
+        );
+      }
+    });
+
+    it("rejects an empty variation list", () => {
+      expect(() => validateInputVariations({ "input-variations": [] })).toThrow(
+        '"input-variations" must contain at least one "inputs" list',
+      );
+    });
+
+    it("rejects entries that are not objects", () => {
+      for (const entry of ["a.jpg", 42, null, [["a.jpg"]]]) {
+        expect(() =>
+          validateInputVariations({ "input-variations": [entry] }),
+        ).toThrow(
+          'Each "input-variations" entry must be a {inputs: [...]} object',
+        );
+      }
+    });
+
+    it("rejects an entry that carries keys other than inputs", () => {
+      // A typo like "input", or a settings key, would otherwise build a
+      // workflow with no images in it.
+      for (const entry of [
+        { input: ["a.jpg"] },
+        { inputs: ["a.jpg"], steps: 4 },
+        { inputs: ["a.jpg"], "input-variations": [] },
+      ]) {
+        expect(() =>
+          validateInputVariations({ "input-variations": [entry] }),
+        ).toThrow('Each "input-variations" entry takes only "inputs"');
+      }
+    });
+
+    it("rejects an entry whose inputs list is missing or not a list", () => {
+      for (const entry of [
+        {},
+        { inputs: null },
+        { inputs: "a.jpg" },
+        { inputs: { inputs: ["a.jpg"] } },
+      ]) {
+        expect(() =>
+          validateInputVariations({ "input-variations": [entry] }),
+        ).toThrow('"inputs" must be a list of image file names');
+      }
+    });
+
+    it("rejects an entry whose inputs list is empty", () => {
+      expect(() =>
+        validateInputVariations({ "input-variations": [{ inputs: [] }] }),
+      ).toThrow('"inputs" must contain at least one image file name');
+    });
+
+    it("applies the block's file-name rules to every entry's list", () => {
+      for (const inputs of [
+        ["sub/a.jpg"],
+        ["https://x.com/a.jpg"],
+        ["photo"],
+        [".hidden"],
+      ]) {
+        expect(() =>
+          validateInputVariations({ "input-variations": [{ inputs }] }),
+        ).toThrow('"inputs[]" must be a single file name with an extension');
+      }
+      for (const inputs of [[42], [""], [null]]) {
+        expect(() =>
+          validateInputVariations({ "input-variations": [{ inputs }] }),
+        ).toThrow('"inputs[]" must be a non-empty string');
+      }
+    });
+
+    it("reports which entry failed through the error context", () => {
+      // The list-shape errors carry the entry's index and list, so a failure
+      // in the second entry says which one failed.
+      expect(() =>
+        validateInputVariations({
+          "input-variations": [{ inputs: ["ok.jpg"] }, { inputs: [] }],
+        }),
+      ).toThrow('"index":1');
+    });
+
+    it("allows valid variation lists", () => {
+      expect(
+        validateInputVariations({
+          "input-variations": [
+            { inputs: ["a.jpg"] },
+            { inputs: ["my photo.PNG", "b.webp", "c.jpeg"] },
+          ],
+        }),
+      ).toBeUndefined();
+    });
+
+    it("checks the block-level key through validateJobData", () => {
+      const block = {
+        "base-workflow": "a",
+        "output-folder": "b",
+        "filename-prefix": "c",
+        prompts: [{ prompt: ["x"] }],
+      };
+      expect(
+        validateJobData([
+          {
+            ...block,
+            "input-variations": [{ inputs: ["a.jpg"] }, { inputs: ["b.jpg"] }],
+          },
+        ]),
+      ).toBeUndefined();
+      expect(() =>
+        validateJobData([
+          {
+            ...block,
+            inputs: ["a.jpg"],
+            "input-variations": [{ inputs: ["b.jpg"] }],
+          },
+        ]),
+      ).toThrow('"input-variations" and "inputs" are mutually exclusive');
+      expect(() =>
+        validateJobData([{ ...block, "input-variations": [] }]),
+      ).toThrow('"input-variations" must contain at least one "inputs" list');
+      expect(() =>
+        validateJobData([
+          { ...block, "input-variations": [{ inputs: ["sub/a.jpg"] }] },
+        ]),
+      ).toThrow('"inputs[]" must be a single file name with an extension');
     });
   });
 

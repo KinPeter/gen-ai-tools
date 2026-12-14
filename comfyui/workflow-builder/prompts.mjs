@@ -4,11 +4,15 @@ import {
   validateLoras,
   validateSeed,
   validateTries,
-} from "./validation.mjs";
+} from "./field-validators.mjs";
+import { expandInputVariations } from "./input-variations.mjs";
 
 export function expandPrompts(items) {
   const expanded = [];
-  for (const item of items) {
+  // Every "input-variations" block runs once per variation, and the variations
+  // stay the outer loop: variation 1's prompt entries and tries all queue
+  // before variation 2's.
+  for (const item of expandInputVariations(items)) {
     if (!Array.isArray(item?.prompts)) {
       throw new Error(
         `Each input item must have a "prompts" list: ${JSON.stringify(item)}`,

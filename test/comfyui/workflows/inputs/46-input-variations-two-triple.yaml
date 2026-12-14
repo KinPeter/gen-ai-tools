@@ -1,0 +1,17 @@
+# e2e-46: img2img base with "input-variations" — two variations of three images
+# each. Every workflow wires its variation's list through the existing "inputs"
+# override: LoadImage_1..3 into the encoder's images.image_1..3 slots.
+- base-workflow: img2img-base
+  input-variations:
+    - inputs:
+        - person.jpg
+        - dog.jpg
+        - city.jpg
+    - inputs:
+        - person.jpg
+        - dog.jpg
+        - park.jpg
+  prompts:
+    - prompt:
+        - the person from image one holding a plush version of the dog from image two
+        - the background is the scenery from image three

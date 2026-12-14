@@ -32,6 +32,12 @@ const FIXTURES_BASE = path.join(import.meta.dirname, "base-workflows");
 const INPUTS_DIR = path.join(import.meta.dirname, "inputs");
 const GOLDEN_DIR = path.join(import.meta.dirname, "golden");
 
+// Seeds hardcoded in the fixture base workflows. The builder never reuses a
+// base's own seed (comfyui/AGENTS.md → "seed"), so the e2e tests below pin
+// every generated seed against these.
+const BASE_IMG2IMG_SEED = 1043506471788877;
+const BASE_UNET_SEED = 704601;
+
 /**
  * Helper that reads all YAML files from the inputs directory and returns
  * their basenames sorted alphabetically (matching golden file names).
@@ -777,7 +783,7 @@ describe("e2e workflow building: YAML input → workflow JSON", () => {
     expect(Object.keys(wf)).toEqual(Object.keys(golden[0].workflow));
     // A Krea2-style base carries no checkpoint: UNETLoader + CLIPLoader + VAELoader.
     expect(wf.Sampler.inputs.model).toEqual(["UNETLoader_Base", 0]);
-    expect(wf.Sampler.inputs.seed).not.toBe(704601);
+    expect(wf.Sampler.inputs.seed).not.toBe(BASE_UNET_SEED);
     // The base CLIP text is empty, so the override is the prompt itself.
     expect(wf.PositiveCLIP_Base.inputs.text).toBe("a red fox in autumn light");
     expect(wf.NegativeCLIP_Base.inputs.text).toBe("");
@@ -1040,7 +1046,7 @@ describe("e2e workflow building: YAML input → workflow JSON", () => {
     expect(wf.TextEncodeQwenImage21.inputs.prompt).toBe(
       "turn the person from the reference photo into a watercolor portrait",
     );
-    expect(wf.Sampler.inputs.seed).not.toBe(1043506471788877);
+    expect(wf.Sampler.inputs.seed).not.toBe(BASE_IMG2IMG_SEED);
   });
 
   test("42 img2img-two-input-images: adds LoadImage_2 and its image slot", async () => {
@@ -1128,6 +1134,112 @@ describe("e2e workflow building: YAML input → workflow JSON", () => {
     // The sampler still feeds VAEDecode, and the loader is untouched.
     expect(wf.VAEDecode_1.inputs.samples).toEqual(["Sampler", 0]);
     expect(wf.Sampler.inputs.model).toEqual(["UNETLoader_Base", 0]);
-    expect(wf.Sampler.inputs.seed).not.toBe(704601);
+    expect(wf.Sampler.inputs.seed).not.toBe(BASE_UNET_SEED);
+  });
+
+  // --- input-variations: one workflow per variation, each carrying its own list ---
+
+  test("45 input-variations-three-single: one workflow per variation, one image each", async () => {
+    const { workflows, golden } = await loadWithGolden(
+      "45-input-variations-three-single",
+    );
+
+    expect(workflows).toHaveLength(3);
+    expect(workflows).toEqual(golden);
+    const lists = [
+      "portrait-reference.jpg",
+      "landscape-reference.jpg",
+      "street-reference.jpg",
+    ];
+    for (const [index, job] of workflows.entries()) {
+      const wf = job.workflow;
+      // Key order is compared explicitly because `toEqual` ignores it: one
+      // image per variation must not append any node to the base.
+      expect(Object.keys(wf)).toEqual(Object.keys(golden[index].workflow));
+      expectInputImageSlots(wf, [lists[index]]);
+      expect(wf.LoadImage_2).toBeUndefined();
+      expect(Object.keys(wf.TextEncodeQwenImage21.inputs)).not.toContain(
+        "images.image_2",
+      );
+      // The variations key names the whole list, not one run's images: every
+      // job carries its variation's list as "inputs" and none carries the key.
+      expect(job.input.inputs).toEqual([lists[index]]);
+      expect(job.input).not.toHaveProperty("input-variations");
+      // The prompt lands on the encoder's own inputs, joined like a plain block.
+      expect(wf.TextEncodeQwenImage21.inputs.prompt).toBe(
+        "turn the reference photo into a watercolor portrait, soft pastel colors, visible paper texture",
+      );
+      expect(wf.Sampler.inputs.seed).not.toBe(BASE_IMG2IMG_SEED);
+    }
+  });
+
+  test("46 input-variations-two-triple: two variations of three images each", async () => {
+    const { workflows, golden } = await loadWithGolden(
+      "46-input-variations-two-triple",
+    );
+
+    expect(workflows).toHaveLength(2);
+    expect(workflows).toEqual(golden);
+    const lists = [
+      ["person.jpg", "dog.jpg", "city.jpg"],
+      ["person.jpg", "dog.jpg", "park.jpg"],
+    ];
+    for (const [index, job] of workflows.entries()) {
+      const wf = job.workflow;
+      // Key order is compared explicitly because `toEqual` ignores it: the two
+      // added LoadImage nodes sit right after the base LoadImage, in the
+      // variation's own filename order.
+      expect(Object.keys(wf)).toEqual(Object.keys(golden[index].workflow));
+      expectInputImageSlots(wf, lists[index]);
+      // The encoder keeps conditioning the sampler on all three: no link moves.
+      expect(wf.Sampler.inputs.positive).toEqual(["TextEncodeQwenImage21", 0]);
+      expect(wf.Sampler.inputs.negative).toEqual(["TextEncodeQwenImage21", 1]);
+      // Every job carries its variation's list as "inputs", key dropped.
+      expect(job.input.inputs).toEqual(lists[index]);
+      expect(job.input).not.toHaveProperty("input-variations");
+      expect(wf.TextEncodeQwenImage21.inputs.prompt).toBe(
+        "the person from image one holding a plush version of the dog from image two, the background is the scenery from image three",
+      );
+      expect(wf.Sampler.inputs.seed).not.toBe(BASE_IMG2IMG_SEED);
+    }
+  });
+
+  test("47 input-variations-multi-prompt-order: variations are the outer loop", async () => {
+    const { workflows, golden } = await loadWithGolden(
+      "47-input-variations-multi-prompt-order",
+    );
+
+    expect(workflows).toHaveLength(4);
+    expect(workflows).toEqual(golden);
+    const images = [
+      "first-reference.jpg",
+      "first-reference.jpg",
+      "second-reference.jpg",
+      "second-reference.jpg",
+    ];
+    // 2 variations × 2 prompt entries. Variations are the outer loop: an
+    // inner-loop bug would interleave them ([v1, v2, v1, v2] instead).
+    expect(workflows.map((job) => job.input.inputs)).toEqual(
+      images.map((image) => [image]),
+    );
+    // Within a variation the prompt entries keep their YAML order, and each
+    // prompt lands on the encoder like it does for a plain block.
+    expect(
+      workflows.map((job) => job.workflow.TextEncodeQwenImage21.inputs.prompt),
+    ).toEqual([
+      "watercolor portrait from the reference",
+      "oil painting portrait from the reference",
+      "watercolor portrait from the reference",
+      "oil painting portrait from the reference",
+    ]);
+    for (const [index, job] of workflows.entries()) {
+      // Key order is compared explicitly because `toEqual` ignores it.
+      expect(Object.keys(job.workflow)).toEqual(
+        Object.keys(golden[index].workflow),
+      );
+      expect(job.input).not.toHaveProperty("input-variations");
+      expectInputImageSlots(job.workflow, [images[index]]);
+      expect(job.workflow.Sampler.inputs.seed).not.toBe(BASE_IMG2IMG_SEED);
+    }
   });
 });

@@ -11,6 +11,7 @@
  *
  * Largest per-test consumption:
  *   tests 19 and 40 — 4 brace variants       → indices 0..3
+ *   test 47 — 2 variations × 2 prompts       → indices 0..3
  *   tests 12, 20, 29 — 3 builds              → indices 0..2
  *   tests 15, 18, 25, 28, 38, 39 — 2 builds  → indices 0..1
  *   every other test — 1 build               → index 0

@@ -182,6 +182,197 @@ describe("save-originals input option", () => {
   });
 });
 
+// input-variations is the block-level counterpart of "inputs": one block runs
+// its whole prompt set once per variation, and every run carries that
+// variation's list as its own "inputs".
+describe("input-variations input option", () => {
+  // An img2img-shaped base: exactly one LoadImage feeding the encoder's
+  // images.image_1 slot, so the per-variation "inputs" lists can land.
+  const VARIATIONS_BASE = JSON.stringify({
+    UNETLoader_Base: {
+      class_type: "UNETLoader",
+      inputs: { unet_name: "flux2-klein.safetensors" },
+    },
+    CLIPLoader_Base: {
+      class_type: "CLIPLoader",
+      inputs: { clip_name: "qwen3.safetensors", type: "flux2" },
+    },
+    VAELoader_Base: {
+      class_type: "VAELoader",
+      inputs: { vae_name: "flux2-vae.safetensors" },
+    },
+    LoadImage_1: {
+      class_type: "LoadImage",
+      inputs: { image: "base-input.jpg" },
+    },
+    TextEncodeQwenImage21: {
+      class_type: "TextEncodeQwenImage21",
+      inputs: {
+        prompt: "",
+        negative_prompt: "",
+        clip: ["CLIPLoader_Base", 0],
+        "images.image_1": ["LoadImage_1", 0],
+      },
+    },
+    Sampler: {
+      class_type: "KSampler",
+      inputs: {
+        model: ["UNETLoader_Base", 0],
+        seed: 42,
+        steps: 10,
+        cfg: 1,
+        sampler_name: "euler",
+        scheduler: "simple",
+        positive: ["TextEncodeQwenImage21", 0],
+        negative: ["TextEncodeQwenImage21", 1],
+        denoise: 1,
+      },
+    },
+    SaveImage: {
+      class_type: "SaveImage",
+      inputs: { images: ["Sampler", 0], filename_prefix: "img2img" },
+    },
+  });
+
+  it("runs every variation's prompts × tries, variation 1 first", async () => {
+    await withTempTree(
+      {
+        "workflows/variations-base.json": VARIATIONS_BASE,
+        "inputs/variations.yaml":
+          "- base-workflow: variations-base\n" +
+          "  output-folder: out\n" +
+          "  filename-prefix: pfx\n" +
+          "  input-variations:\n" +
+          "    - inputs:\n" +
+          "        - person.jpg\n" +
+          "    - inputs:\n" +
+          "        - person.jpg\n" +
+          "        - dog.jpg\n" +
+          "  prompts:\n" +
+          "    - prompt: [first]\n" +
+          "    - prompt: [second]\n" +
+          "  tries: 2\n",
+      },
+      async (root) => {
+        const jobs = await loadWorkflows(
+          "variations",
+          path.join(root, "inputs"),
+          path.join(root, "workflows"),
+        );
+        // 2 variations × 2 prompt entries × 2 tries.
+        expect(jobs).toHaveLength(8);
+        // The key names the whole list, not the images one block runs with,
+        // so it never rides along into a built job.
+        for (const job of jobs) {
+          expect(job.input).not.toHaveProperty("input-variations");
+        }
+        // Variations are the outer loop: variation 1's prompts and tries all
+        // queue before variation 2's, and within a variation the prompt
+        // entries keep their YAML order with each try repeating the entry.
+        expect(jobs.slice(0, 4).map((job) => job.input.inputs)).toEqual([
+          ["person.jpg"],
+          ["person.jpg"],
+          ["person.jpg"],
+          ["person.jpg"],
+        ]);
+        expect(jobs.slice(4).map((job) => job.input.inputs)).toEqual([
+          ["person.jpg", "dog.jpg"],
+          ["person.jpg", "dog.jpg"],
+          ["person.jpg", "dog.jpg"],
+          ["person.jpg", "dog.jpg"],
+        ]);
+        expect(jobs.slice(0, 4).map((job) => job.input.prompt)).toEqual([
+          ["first"],
+          ["first"],
+          ["second"],
+          ["second"],
+        ]);
+        // Each variation's list reaches the workflow through the existing
+        // "inputs" override: the base LoadImage takes the first name, and a
+        // second name appends LoadImage_2 wired into images.image_2.
+        expect(jobs[0].workflow.LoadImage_1.inputs.image).toBe("person.jpg");
+        expect(jobs[0].workflow).not.toHaveProperty("LoadImage_2");
+        expect(jobs[4].workflow.LoadImage_1.inputs.image).toBe("person.jpg");
+        expect(jobs[4].workflow.LoadImage_2.inputs.image).toBe("dog.jpg");
+        expect(
+          jobs[4].workflow.TextEncodeQwenImage21.inputs["images.image_2"],
+        ).toEqual(["LoadImage_2", 0]);
+        // The prompt lands on the encoder the same way it does for a plain
+        // block.
+        expect(jobs[0].workflow.TextEncodeQwenImage21.inputs.prompt).toBe(
+          "first",
+        );
+        expect(jobs[2].workflow.TextEncodeQwenImage21.inputs.prompt).toBe(
+          "second",
+        );
+      },
+    );
+  });
+
+  it("keeps plain blocks around the variations block in YAML order", async () => {
+    await withTempTree(
+      {
+        "workflows/variations-base.json": VARIATIONS_BASE,
+        "inputs/mixed.yaml":
+          "- base-workflow: variations-base\n" +
+          "  prompts:\n" +
+          "    - prompt: [plain]\n" +
+          "- base-workflow: variations-base\n" +
+          "  input-variations:\n" +
+          "    - inputs:\n" +
+          "        - a.jpg\n" +
+          "    - inputs:\n" +
+          "        - b.jpg\n" +
+          "  prompts:\n" +
+          "    - prompt: [varied]\n",
+      },
+      async (root) => {
+        const jobs = await loadWorkflows(
+          "mixed",
+          path.join(root, "inputs"),
+          path.join(root, "workflows"),
+        );
+        expect(jobs.map((job) => job.input.prompt)).toEqual([
+          ["plain"],
+          ["varied"],
+          ["varied"],
+        ]);
+        expect(jobs[0].input.inputs).toBeUndefined();
+        expect(jobs[1].input.inputs).toEqual(["a.jpg"]);
+        expect(jobs[2].input.inputs).toEqual(["b.jpg"]);
+      },
+    );
+  });
+
+  it("rejects a block carrying both inputs and input-variations", async () => {
+    await withTempTree(
+      {
+        "workflows/variations-base.json": VARIATIONS_BASE,
+        "inputs/both-keys.yaml":
+          "- base-workflow: variations-base\n" +
+          "  inputs:\n" +
+          "    - person.jpg\n" +
+          "  input-variations:\n" +
+          "    - inputs:\n" +
+          "        - dog.jpg\n" +
+          "  prompts:\n" +
+          "    - prompt: [x]\n",
+      },
+      async (root) => {
+        await expect(
+          loadWorkflows(
+            "both-keys",
+            path.join(root, "inputs"),
+            path.join(root, "workflows"),
+          ),
+        ).rejects.toThrow(
+          '"input-variations" and "inputs" are mutually exclusive',
+        );
+      },
+    );
+  });
+});
+
 // Inputs and base workflows are located by file name under the asset folders,
 // so their depth is free, a qualified name still points where it says, and a
 // base file is opened once per run however many items ask for it.

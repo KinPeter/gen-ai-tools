@@ -70,3 +70,24 @@
     - prompt:
         - Make the two anime characters from Figure 1 and Figure 2 to real persons posing together on a photorealistic image
         - The background is the scenery from Figure 3
+
+- base-workflow: img2img-variations-workflow
+  output-folder: cute-dog-plush
+  filename-prefix: cute-dog-plush
+  input-variations:
+    - inputs:
+        - person.jpg
+        - cute-dog1.jpg
+        - city.jpg
+    - inputs:
+        - person.jpg
+        - cute-dog2.jpg
+        - park.jpg
+    - inputs:
+        - person.jpg
+        - cute-dog3.jpg
+        - home.jpg
+  prompts:
+    - prompt:
+        - Make the person from image 1 to hold a plush version of the dog from image 2 on a photorealistic image
+        - The background is the scenery from image 3

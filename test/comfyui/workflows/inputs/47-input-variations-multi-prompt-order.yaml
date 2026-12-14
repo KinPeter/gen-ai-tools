@@ -1,0 +1,14 @@
+# e2e-47: img2img base with "input-variations" and two prompt entries — the
+# variations are the outer loop: variation one's prompt entries queue before
+# variation two's, and every job carries its variation's list as "inputs".
+- base-workflow: img2img-base
+  input-variations:
+    - inputs:
+        - first-reference.jpg
+    - inputs:
+        - second-reference.jpg
+  prompts:
+    - prompt:
+        - watercolor portrait from the reference
+    - prompt:
+        - oil painting portrait from the reference

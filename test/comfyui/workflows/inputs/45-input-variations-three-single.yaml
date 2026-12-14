@@ -1,0 +1,15 @@
+# e2e-45: img2img base with "input-variations" — three variations of one image
+# each. Expansion produces one workflow per variation, every one carrying its
+# own list as "inputs"; none of them carries the variations key.
+- base-workflow: img2img-base
+  input-variations:
+    - inputs:
+        - portrait-reference.jpg
+    - inputs:
+        - landscape-reference.jpg
+    - inputs:
+        - street-reference.jpg
+  prompts:
+    - prompt:
+        - turn the reference photo into a watercolor portrait
+        - soft pastel colors, visible paper texture
